@@ -1,0 +1,89 @@
+package com.example.pokemonbattle.ui.battle
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.pokemonbattle.data.repository.PokemonRepository
+import com.example.pokemonbattle.data.repository.TeamRepository
+import com.example.pokemonbattle.data.repository.TrainerRepository
+import com.example.pokemonbattle.domain.BattleEngine
+import com.example.pokemonbattle.domain.model.BattleOutcome
+import com.example.pokemonbattle.domain.model.BattleState
+import com.example.pokemonbattle.domain.model.PokemonMove
+import com.example.pokemonbattle.ui.components.UiState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class BattleViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
+    private val teamRepository: TeamRepository,
+    private val trainerRepository: TrainerRepository,
+    private val pokemonRepository: PokemonRepository
+) : ViewModel() {
+
+    private val teamId: Long = checkNotNull(savedStateHandle["teamId"])
+    private val trainerId: Int = checkNotNull(savedStateHandle["trainerId"])
+
+    private val _uiState = MutableStateFlow<UiState<BattleState>>(UiState.Loading)
+    val uiState: StateFlow<UiState<BattleState>> = _uiState.asStateFlow()
+
+    init {
+        startBattle()
+    }
+
+    fun startBattle() {
+        viewModelScope.launch {
+            _uiState.value = UiState.Loading
+            val team = teamRepository.getTeam(teamId)
+            val trainer = trainerRepository.getTrainer(trainerId)
+            if (team == null || team.members.isEmpty() || trainer == null) {
+                _uiState.value = UiState.Error("Could not load team or Trainer for battle.")
+                return@launch
+            }
+            // Guarantee every evolution/form in both squads has its real PokéAPI stats & 4 named attacks loaded
+            val hydratedPlayer = team.members.map { member ->
+                val detailed = pokemonRepository.ensurePokemonDetailed(member.id).getOrNull() ?: member
+                detailed.copy(isShiny = member.isShiny)
+            }
+            val hydratedTrainer = trainer.squadIds.mapNotNull { id ->
+                pokemonRepository.ensurePokemonDetailed(id).getOrNull()
+            }
+            if (hydratedTrainer.isEmpty()) {
+                _uiState.value = UiState.Error("Trainer Pokémon not cached yet. Refresh Pokédex first.")
+                return@launch
+            }
+            _uiState.value = UiState.Success(
+                BattleEngine.createInitialState(trainer, hydratedPlayer, hydratedTrainer)
+            )
+        }
+    }
+
+    fun useMove(move: PokemonMove) {
+        val current = (_uiState.value as? UiState.Success)?.data ?: return
+        val next = BattleEngine.executePlayerMove(current, move)
+        _uiState.value = UiState.Success(next)
+        if (next.outcome == BattleOutcome.PLAYER_WON) {
+            viewModelScope.launch { trainerRepository.markDefeated(next.trainer.trainerId) }
+        }
+    }
+
+    fun useItem(itemId: String) {
+        val current = (_uiState.value as? UiState.Success)?.data ?: return
+        _uiState.value = UiState.Success(BattleEngine.useItem(current, itemId))
+    }
+
+    fun switchTo(index: Int) {
+        val current = (_uiState.value as? UiState.Success)?.data ?: return
+        _uiState.value = UiState.Success(BattleEngine.switchPlayerPokemon(current, index))
+    }
+
+    fun setPaused(paused: Boolean) {
+        val current = (_uiState.value as? UiState.Success)?.data ?: return
+        _uiState.value = UiState.Success(current.copy(isPaused = paused))
+    }
+}

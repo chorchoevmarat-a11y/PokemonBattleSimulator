@@ -1,0 +1,125 @@
+package com.example.pokemonbattle.domain.model
+
+data class PokemonMove(
+    val name: String,
+    val type: String,
+    val power: Int
+)
+
+enum class ItemRarity(val label: String) {
+    COMMON("Common"),
+    UNCOMMON("Uncommon"),
+    RARE("Rare"),
+    ULTRA_RARE("Ultra Rare")
+}
+
+data class BagItem(
+    val id: String,
+    val name: String,
+    val description: String,
+    val count: Int,
+    val rarity: ItemRarity = ItemRarity.COMMON
+)
+
+data class EvolutionStage(
+    val id: Int,
+    val name: String,
+    val spriteUrl: String
+)
+
+data class PokemonForm(
+    val id: Int,
+    val name: String,
+    val isDefault: Boolean,
+    val spriteUrl: String
+)
+
+data class PokemonSpeciesInfo(
+    val evolutions: List<EvolutionStage>,
+    val forms: List<PokemonForm>
+)
+
+data class Pokemon(
+    val id: Int,
+    val name: String,
+    val primaryType: String,
+    val hp: Int,
+    val attack: Int,
+    val defense: Int,
+    val speed: Int,
+    val spriteUrl: String,
+    val frontSpriteUrl: String = spriteUrl,
+    val backSpriteUrl: String = spriteUrl,
+    val shinyFrontSpriteUrl: String = frontSpriteUrl,
+    val shinyBackSpriteUrl: String = backSpriteUrl,
+    val moves: List<PokemonMove> = defaultMovesFor(primaryType),
+    val speciesId: Int = id,
+    val isDetailed: Boolean = true,
+    val isShiny: Boolean = false
+) {
+    val activeFrontSprite: String get() = if (isShiny) shinyFrontSpriteUrl else frontSpriteUrl
+    val activeBackSprite: String get() = if (isShiny) shinyBackSpriteUrl else backSpriteUrl
+}
+
+fun defaultMovesFor(primaryType: String): List<PokemonMove> = listOf(
+    PokemonMove("Tackle", "normal", 20),
+    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Strike", primaryType, 26),
+    PokemonMove("Quick Attack", "normal", 22),
+    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Blast", primaryType, 32)
+)
+
+data class BattleTeam(
+    val teamId: Long = 0L,
+    val teamName: String,
+    val strategyNote: String,
+    val members: List<Pokemon>
+)
+
+data class Trainer(
+    val trainerId: Int,
+    val name: String,
+    val title: String,
+    val specialtyType: String,
+    val squadIds: List<Int>,
+    val isDefeated: Boolean
+)
+
+data class BattleCombatant(
+    val pokemon: Pokemon,
+    val maxHp: Int,
+    val currentHp: Int
+) {
+    val isFainted: Boolean get() = currentHp <= 0
+    val hpFraction: Float get() = if (maxHp <= 0) 0f else (currentHp.toFloat() / maxHp).coerceIn(0f, 1f)
+}
+
+enum class BattleOutcome {
+    ONGOING,
+    PLAYER_WON,
+    TRAINER_WON
+}
+
+data class BattleState(
+    val trainer: Trainer,
+    val playerSquad: List<BattleCombatant>,
+    val trainerSquad: List<BattleCombatant>,
+    val playerActiveIndex: Int = 0,
+    val trainerActiveIndex: Int = 0,
+    val bagItems: List<BagItem> = defaultBagItems(),
+    val playerAttackBoost: Double = 1.0,
+    val playerDefenseBoost: Double = 1.0,
+    val guaranteedCritNext: Boolean = false,
+    val log: List<String> = emptyList(),
+    val outcome: BattleOutcome = BattleOutcome.ONGOING,
+    val turnCounter: Int = 0,
+    val isPaused: Boolean = false
+) {
+    val activePlayer: BattleCombatant get() = playerSquad[playerActiveIndex]
+    val activeTrainer: BattleCombatant get() = trainerSquad[trainerActiveIndex]
+}
+
+fun defaultBagItems(): List<BagItem> = listOf(
+    BagItem("potion", "Potion", "Restores 25 HP", 3, ItemRarity.COMMON),
+    BagItem("super_potion", "Super Potion", "Restores 50 HP", 2, ItemRarity.COMMON),
+    BagItem("x_attack", "X Attack", "Boosts Attack by 1.5x", 1, ItemRarity.COMMON)
+)
