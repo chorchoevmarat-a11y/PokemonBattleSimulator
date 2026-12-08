@@ -3,8 +3,6 @@ package com.example.pokemonbattle.worker
 import android.content.Context
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.pokemonbattle.data.repository.PokemonRepository
 import com.example.pokemonbattle.data.repository.SettingsRepository
@@ -34,13 +32,6 @@ class DailyRivalSyncWorker @AssistedInject constructor(
             Result.success()
         } else {
             Result.retry()
-        }
-    }
-
-    companion object {
-        fun enqueueOneTime(context: Context) {
-            val request = OneTimeWorkRequestBuilder<DailyRivalSyncWorker>().build()
-            WorkManager.getInstance(context).enqueue(request)
         }
     }
 }

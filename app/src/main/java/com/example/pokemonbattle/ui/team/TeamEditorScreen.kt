@@ -22,6 +22,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pokemonbattle.domain.model.BattleTeam
 import com.example.pokemonbattle.domain.model.Pokemon
 
 @Composable
@@ -41,10 +43,14 @@ fun TeamEditorRoute(
 ) {
     val pokemonList by viewModel.availablePokemon.collectAsStateWithLifecycle()
     val error by viewModel.validationError.collectAsStateWithLifecycle()
+    val existingTeam by viewModel.existingTeam.collectAsStateWithLifecycle()
+
+    LaunchedEffect(teamId) { viewModel.loadTeam(teamId) }
 
     TeamEditorScreen(
         availablePokemon = pokemonList,
         validationError = error,
+        initialTeam = existingTeam,
         onBack = onDone,
         onSave = { name, note, ids ->
             viewModel.saveTeam(teamId, name, note, ids, onDone)
@@ -58,16 +64,20 @@ fun TeamEditorScreen(
     availablePokemon: List<Pokemon>,
     validationError: String?,
     onBack: () -> Unit,
-    onSave: (name: String, note: String, selectedIds: List<Int>) -> Unit
+    onSave: (name: String, note: String, selectedIds: List<Int>) -> Unit,
+    initialTeam: BattleTeam? = null
 ) {
-    var teamName by rememberSaveable { mutableStateOf("") }
-    var strategyNote by rememberSaveable { mutableStateOf("") }
-    var selectedIds by rememberSaveable { mutableStateOf(listOf<Int>()) }
+    // Keyed by the loaded team so the form is pre-filled once an existing team arrives.
+    var teamName by rememberSaveable(initialTeam?.teamId) { mutableStateOf(initialTeam?.teamName ?: "") }
+    var strategyNote by rememberSaveable(initialTeam?.teamId) { mutableStateOf(initialTeam?.strategyNote ?: "") }
+    var selectedIds by rememberSaveable(initialTeam?.teamId) {
+        mutableStateOf<List<Int>>(initialTeam?.members?.map { it.id }.orEmpty())
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Team Editor") },
+                title = { Text(if (initialTeam != null) "Edit Team" else "Team Editor") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -100,6 +110,13 @@ fun TeamEditorScreen(
                 text = "Pick 3 Pokémon (${selectedIds.size}/3 selected)",
                 style = MaterialTheme.typography.titleSmall
             )
+            if (availablePokemon.isEmpty()) {
+                Text(
+                    text = "No Pokémon cached yet. Open the Pokédex while online to download them.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             LazyColumn(modifier = Modifier.weight(1f)) {
                 items(availablePokemon, key = { it.id }) { p ->
                     val checked = selectedIds.contains(p.id)

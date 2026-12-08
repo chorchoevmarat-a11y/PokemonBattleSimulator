@@ -82,8 +82,11 @@ class BattleViewModel @Inject constructor(
         _uiState.value = UiState.Success(BattleEngine.switchPlayerPokemon(current, index))
     }
 
+    /** The app went to the background (paused) or came back (resumed). */
     fun setPaused(paused: Boolean) {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
-        _uiState.value = UiState.Success(current.copy(isPaused = paused))
+        if (current.isPaused == paused) return
+        val log = if (!paused) current.log + "Welcome back! The battle resumes." else current.log
+        _uiState.value = UiState.Success(current.copy(isPaused = paused, log = log.takeLast(6)))
     }
 }

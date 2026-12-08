@@ -93,7 +93,7 @@ fun BattleScreen(
         when (val s = state) {
             UiState.Loading -> LoadingView(Modifier.padding(innerPadding))
             is UiState.Error -> ErrorView(s.message, onRetry = viewModel::startBattle, modifier = Modifier.padding(innerPadding))
-            UiState.Empty -> ErrorView("Battle unavailable.", onRetry = onBack, modifier = Modifier.padding(innerPadding))
+            UiState.Empty -> ErrorView("Battle unavailable.", onRetry = onBack, modifier = Modifier.padding(innerPadding), actionLabel = "Go back")
             is UiState.Success -> {
                 val battle = s.data
                 Classic2DBattleContent(

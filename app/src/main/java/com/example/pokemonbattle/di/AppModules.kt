@@ -18,6 +18,8 @@ import com.example.pokemonbattle.data.repository.TeamRepository
 import com.example.pokemonbattle.data.repository.TeamRepositoryImpl
 import com.example.pokemonbattle.data.repository.TrainerRepository
 import com.example.pokemonbattle.data.repository.TrainerRepositoryImpl
+import com.example.pokemonbattle.worker.SyncScheduler
+import com.example.pokemonbattle.worker.WorkManagerSyncScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -84,6 +86,13 @@ object DataStoreModule {
     @Singleton
     fun provideDataStore(@ApplicationContext context: Context): DataStore<Preferences> =
         context.userPrefsDataStore
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class WorkModule {
+    @Binds @Singleton
+    abstract fun bindSyncScheduler(impl: WorkManagerSyncScheduler): SyncScheduler
 }
 
 @Module

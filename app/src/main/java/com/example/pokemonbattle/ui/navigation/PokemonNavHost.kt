@@ -1,5 +1,6 @@
 package com.example.pokemonbattle.ui.navigation
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CatchingPokemon
@@ -41,6 +42,9 @@ fun PokemonNavHost() {
     val currentRoute = backStackEntry?.destination?.route
 
     Scaffold(
+        // Each screen's own Scaffold already applies the system-bar insets; applying them here too
+        // doubled the gap above every top bar.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (BottomTab.entries.any { it.route == currentRoute }) {
                 NavigationBar {

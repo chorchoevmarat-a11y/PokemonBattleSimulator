@@ -91,7 +91,7 @@ fun PokemonDetailScreen(
         when (val s = state) {
             UiState.Loading -> LoadingView(Modifier.padding(innerPadding))
             is UiState.Error -> ErrorView(s.message, onRetry = viewModel::loadFullDetails, modifier = Modifier.padding(innerPadding))
-            UiState.Empty -> ErrorView("No data available.", onRetry = onBack, modifier = Modifier.padding(innerPadding))
+            UiState.Empty -> ErrorView("No data available.", onRetry = onBack, modifier = Modifier.padding(innerPadding), actionLabel = "Go back")
             is UiState.Success -> {
                 val data = s.data
                 val p = data.pokemon

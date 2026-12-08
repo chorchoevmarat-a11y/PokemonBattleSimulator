@@ -21,12 +21,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pokemonbattle.data.local.ThemeMode
-import com.example.pokemonbattle.worker.DailyRivalSyncWorker
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,12 +34,12 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) {
-        DailyRivalSyncWorker.enqueueOneTime(context)
+        // The sync still runs when the permission is denied; only the notification is skipped.
+        viewModel.syncNow()
     }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Settings") }) }) { innerPadding ->
@@ -62,12 +62,28 @@ fun SettingsScreen(
             }
 
             Text("BACKGROUND RIVAL SYNC", style = MaterialTheme.typography.titleMedium)
+            val lastSync = if (state.lastSyncTimestamp == 0L) {
+                "Never"
+            } else {
+                DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+                    .format(Date(state.lastSyncTimestamp))
+            }
+            Text(
+                text = if (state.isSyncing) "Status: syncing…" else "Status: idle",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = "Last sync: $lastSync",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Button(
+                enabled = !state.isSyncing,
                 onClick = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        DailyRivalSyncWorker.enqueueOneTime(context)
+                        viewModel.syncNow()
                     }
                 },
                 modifier = Modifier.fillMaxWidth()

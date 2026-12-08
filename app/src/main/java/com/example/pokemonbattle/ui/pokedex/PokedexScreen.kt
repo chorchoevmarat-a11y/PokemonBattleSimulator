@@ -36,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pokemonbattle.domain.model.Pokemon
 import com.example.pokemonbattle.ui.components.EmptyView
@@ -50,6 +52,7 @@ fun PokedexRoute(
     viewModel: PokedexViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onAppResumed() }
     PokedexScreen(
         state = state,
         onTypeSelected = viewModel::selectType,

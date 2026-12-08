@@ -65,6 +65,15 @@ class TeamEditorViewModel @Inject constructor(
     private val _validationError = MutableStateFlow<String?>(null)
     val validationError: StateFlow<String?> = _validationError
 
+    private val _existingTeam = MutableStateFlow<BattleTeam?>(null)
+    /** The team being edited, or null when creating a new one. */
+    val existingTeam: StateFlow<BattleTeam?> = _existingTeam
+
+    fun loadTeam(teamId: Long?) {
+        if (teamId == null) return
+        viewModelScope.launch { _existingTeam.value = teamRepository.getTeam(teamId) }
+    }
+
     fun saveTeam(
         teamId: Long?,
         name: String,
