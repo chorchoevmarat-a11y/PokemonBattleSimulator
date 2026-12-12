@@ -98,6 +98,9 @@ object BattleEngine {
         "dragon" to setOf("fairy")
     )
 
+    /** Real move powers (40-150) are scaled down to fit this game's HP pool. */
+    private const val DAMAGE_SCALE = 0.4
+
     fun generateRandomBag(random: Random = Random.Default): List<BagItem> {
         val counts = linkedMapOf<String, Int>()
         // Guarantee at least 1 healing item so the player always has recovery options
@@ -155,7 +158,7 @@ object BattleEngine {
         val damage = if (multiplier == 0.0) {
             0
         } else {
-            max(5, (move.power * statRatio * multiplier * critMult).roundToInt())
+            max(5, (move.power * DAMAGE_SCALE * statRatio * multiplier * critMult).roundToInt())
         }
         return damage to multiplier
     }

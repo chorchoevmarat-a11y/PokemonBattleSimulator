@@ -1,6 +1,7 @@
 package com.example.pokemonbattle.data.remote
 
 import com.example.pokemonbattle.data.remote.dto.EvolutionChainResponseDto
+import com.example.pokemonbattle.data.remote.dto.MoveDetailDto
 import com.example.pokemonbattle.data.remote.dto.PokemonDetailDto
 import com.example.pokemonbattle.data.remote.dto.PokemonListResponseDto
 import com.example.pokemonbattle.data.remote.dto.PokemonSpeciesDto
@@ -25,6 +26,9 @@ interface PokeApiService {
 
     @GET
     suspend fun getEvolutionChain(@Url url: String): EvolutionChainResponseDto
+
+    @GET("move/{name}")
+    suspend fun getMove(@Path("name") name: String): MoveDetailDto
 
     @GET("type/{name}")
     suspend fun getTypeDetail(@Path("name") name: String): TypeDetailDto

@@ -40,7 +40,21 @@ data class TypeSlotDto(
 
 @Serializable
 data class MoveSlotDto(
-    val move: NamedResourceDto
+    val move: NamedResourceDto,
+    @SerialName("version_group_details") val versionDetails: List<MoveVersionDto> = emptyList()
+)
+
+@Serializable
+data class MoveVersionDto(
+    @SerialName("level_learned_at") val level: Int = 0,
+    @SerialName("move_learn_method") val method: NamedResourceDto
+)
+
+@Serializable
+data class MoveDetailDto(
+    val name: String,
+    val power: Int? = null,
+    val type: NamedResourceDto
 )
 
 @Serializable

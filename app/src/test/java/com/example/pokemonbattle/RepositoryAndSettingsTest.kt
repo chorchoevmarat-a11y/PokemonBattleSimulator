@@ -6,6 +6,9 @@ import com.example.pokemonbattle.data.local.dao.PokemonDao
 import com.example.pokemonbattle.data.local.entity.PokemonEntity
 import com.example.pokemonbattle.data.remote.PokeApiService
 import com.example.pokemonbattle.data.remote.dto.EvolutionChainResponseDto
+import com.example.pokemonbattle.data.remote.dto.MoveDetailDto
+import com.example.pokemonbattle.data.remote.dto.MoveSlotDto
+import com.example.pokemonbattle.data.remote.dto.MoveVersionDto
 import com.example.pokemonbattle.data.remote.dto.NamedResourceDto
 import com.example.pokemonbattle.data.remote.dto.PokemonDetailDto
 import com.example.pokemonbattle.data.remote.dto.PokemonListResponseDto
@@ -19,6 +22,7 @@ import com.example.pokemonbattle.data.repository.SettingsRepository
 import com.example.pokemonbattle.data.repository.TeamRepository
 import com.example.pokemonbattle.domain.model.BattleTeam
 import com.example.pokemonbattle.domain.model.Pokemon
+import com.example.pokemonbattle.domain.model.PokemonMove
 import com.example.pokemonbattle.ui.settings.SettingsViewModel
 import com.example.pokemonbattle.ui.team.TeamEditorViewModel
 import com.example.pokemonbattle.worker.SyncScheduler
@@ -80,7 +84,7 @@ class RepositoryAndSettingsTest {
     @Test
     fun ensureDetailedUsesCacheWithoutCallingApi() = runTest {
         val dao = FakeDao()
-        dao.upsert(entity(25, "Pikachu", detailed = true))
+        dao.upsert(entity(25, "Pikachu", detailed = true).copy(movesCsv = "Spark:electric:65"))
         val api = FakeApi()
         val repo = PokemonRepositoryImpl(api, dao)
 
@@ -104,6 +108,52 @@ class RepositoryAndSettingsTest {
         assertEquals(1, api.detailCalls)
         assertTrue(dao.getById(25)?.isDetailed == true)
     }
+
+    @Test
+    fun picksLevelUpMovesWithRealPowerAndType() = runTest {
+        val detail = pikachuDetail().copy(
+            moves = listOf(
+                learned("thunderbolt", 30),
+                learned("quick-attack", 10),
+                learned("growl", 1),
+                learned("explosion", 40),
+                MoveSlotDto(NamedResourceDto("surf", ""), listOf(MoveVersionDto(0, NamedResourceDto("machine", ""))))
+            )
+        )
+        val api = FakeApi(
+            detail = detail,
+            moves = mapOf(
+                "thunderbolt" to MoveDetailDto("thunderbolt", 90, NamedResourceDto("electric", "")),
+                "quick-attack" to MoveDetailDto("quick-attack", 40, NamedResourceDto("normal", "")),
+                "growl" to MoveDetailDto("growl", null, NamedResourceDto("normal", ""))
+            )
+        )
+        val repo = PokemonRepositoryImpl(api, FakeDao())
+
+        val moves = repo.ensurePokemonDetailed(25).getOrThrow().moves
+
+        assertEquals(4, moves.size)
+        assertEquals(PokemonMove("Thunderbolt", "electric", 90), moves[0])
+        assertEquals(PokemonMove("Quick Attack", "normal", 40), moves[1])
+        assertTrue(moves.none { it.name == "Growl" || it.name == "Explosion" || it.name == "Surf" })
+    }
+
+    @Test
+    fun oldCachedRowStillWorksOffline() = runTest {
+        val dao = FakeDao()
+        dao.upsert(entity(25, "Pikachu", detailed = true).copy(movesCsv = "Mega Punch|Pay Day"))
+        val repo = PokemonRepositoryImpl(FakeApi(), dao)
+
+        val pokemon = repo.ensurePokemonDetailed(25).getOrThrow()
+
+        assertEquals("Pikachu", pokemon.name)
+        assertEquals(4, pokemon.moves.size)
+    }
+
+    private fun learned(name: String, level: Int) = MoveSlotDto(
+        NamedResourceDto(name, ""),
+        listOf(MoveVersionDto(level, NamedResourceDto("level-up", "")))
+    )
 
     @Test
     fun settingsViewModelExposesPreferencesAndStartsSync() = runTest {
@@ -168,7 +218,8 @@ class RepositoryAndSettingsTest {
 private class FakeApi(
     private val list: PokemonListResponseDto = PokemonListResponseDto(),
     private val listError: Throwable? = null,
-    private val detail: PokemonDetailDto? = null
+    private val detail: PokemonDetailDto? = null,
+    private val moves: Map<String, MoveDetailDto> = emptyMap()
 ) : PokeApiService {
     var detailCalls = 0
 
@@ -184,6 +235,7 @@ private class FakeApi(
 
     override suspend fun getPokemonSpecies(id: Int): PokemonSpeciesDto = throw UnsupportedOperationException()
     override suspend fun getEvolutionChain(url: String): EvolutionChainResponseDto = throw UnsupportedOperationException()
+    override suspend fun getMove(name: String): MoveDetailDto = moves[name] ?: throw IOException("no move $name")
     override suspend fun getTypeDetail(name: String): TypeDetailDto = throw UnsupportedOperationException()
 }
 

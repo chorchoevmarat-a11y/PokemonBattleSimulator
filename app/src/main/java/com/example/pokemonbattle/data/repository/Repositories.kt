@@ -12,6 +12,8 @@ import com.example.pokemonbattle.data.local.entity.TeamMemberEntity
 import com.example.pokemonbattle.data.local.entity.TrainerEntity
 import com.example.pokemonbattle.data.remote.PokeApiService
 import com.example.pokemonbattle.data.remote.dto.ChainLinkDto
+import com.example.pokemonbattle.data.remote.dto.MoveDetailDto
+import com.example.pokemonbattle.data.remote.dto.MoveSlotDto
 import com.example.pokemonbattle.domain.model.BattleTeam
 import com.example.pokemonbattle.domain.model.EvolutionStage
 import com.example.pokemonbattle.domain.model.Pokemon
@@ -26,6 +28,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -65,6 +69,8 @@ class PokemonRepositoryImpl @Inject constructor(
     private val pokemonDao: PokemonDao
 ) : PokemonRepository {
 
+    private val moveCache = ConcurrentHashMap<String, MoveDetailDto>()
+
     override fun observePokedex(): Flow<List<Pokemon>> =
         pokemonDao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -88,7 +94,7 @@ class PokemonRepositoryImpl @Inject constructor(
         // 2. Eagerly hydrate starters + Gym Leader roster in parallel batches so initial battles work right away
         val priorityIds = (1..25).toList() + listOf(37, 58, 74, 95, 120, 121, 131, 143)
         val existing = pokemonDao.getByIds(priorityIds).associateBy { it.id }
-        val toFetch = priorityIds.distinct().filter { existing[it]?.isDetailed != true }
+        val toFetch = priorityIds.distinct().filter { existing[it]?.isUpToDate() != true }
         toFetch.chunked(8).forEach { batch ->
             val hydrated = coroutineScope {
                 batch.map { id ->
@@ -103,12 +109,17 @@ class PokemonRepositoryImpl @Inject constructor(
 
     override suspend fun ensurePokemonDetailed(id: Int): Result<Pokemon> = runCatching {
         val cached = pokemonDao.getById(id)
-        if (cached != null && cached.isDetailed) {
+        if (cached != null && cached.isUpToDate()) {
             return@runCatching cached.toDomain()
         }
-        val entity = fetchAndMapDetail(id)
-        pokemonDao.upsert(entity)
-        entity.toDomain()
+        try {
+            val entity = fetchAndMapDetail(id)
+            pokemonDao.upsert(entity)
+            entity.toDomain()
+        } catch (e: IOException) {
+            // Offline: a row cached by an older version of the app is still usable.
+            if (cached?.isDetailed == true) cached.toDomain() else throw e
+        }
     }
 
     override suspend fun getPokemonSpeciesInfo(id: Int): Result<PokemonSpeciesInfo> = runCatching {
@@ -168,17 +179,14 @@ class PokemonRepositoryImpl @Inject constructor(
             ?: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/$id.png"
         val shinyBack = detail.sprites.backShiny
             ?: shinyFront
-        val primaryType = detail.types.minByOrNull { it.slot }?.type?.name ?: "normal"
-        val secondaryType = detail.types.sortedBy { it.slot }.getOrNull(1)?.type?.name
-        val apiMoveNames = detail.moves.take(4).map { slot ->
-            formatPokemonName(slot.move.name)
-        }
+        val types = detail.types.sortedBy { it.slot }.map { it.type.name }
+        val moves = pickMoves(detail.moves, types)
         val speciesId = detail.species?.url?.extractTrailingId() ?: id
         return PokemonEntity(
             id = detail.id,
             name = formatPokemonName(detail.name),
-            primaryType = primaryType,
-            secondaryType = secondaryType,
+            primaryType = types.firstOrNull() ?: "normal",
+            secondaryType = types.getOrNull(1),
             hp = statMap["hp"] ?: 55,
             attack = statMap["attack"] ?: 55,
             defense = statMap["defense"] ?: 55,
@@ -188,11 +196,44 @@ class PokemonRepositoryImpl @Inject constructor(
             backSpriteUrl = backSprite,
             shinyFrontSpriteUrl = shinyFront,
             shinyBackSpriteUrl = shinyBack,
-            movesCsv = apiMoveNames.joinToString("|"),
+            movesCsv = moves.joinToString("|") { "${it.name}:${it.type}:${it.power}" },
             speciesId = speciesId,
             isDetailed = true
         )
     }
+
+    /**
+     * Picks 4 damaging moves the Pokémon learns by levelling up, with their real type and power:
+     * up to 2 of its own type first, then the strongest of the rest.
+     */
+    private suspend fun pickMoves(slots: List<MoveSlotDto>, types: List<String>): List<PokemonMove> {
+        val candidates = slots
+            .mapNotNull { slot ->
+                val level = slot.versionDetails
+                    .filter { it.method.name == "level-up" }
+                    .maxOfOrNull { it.level }
+                level?.let { slot.move.name to it }
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .filterNot { it in SELF_KO_MOVES }
+            .take(MOVE_CANDIDATES)
+
+        val damaging = coroutineScope {
+            candidates.map { name -> async { fetchMove(name) } }.awaitAll()
+        }
+            .filter { (it.power ?: 0) in 1..MAX_MOVE_POWER }
+            .sortedByDescending { it.power }
+            .map { PokemonMove(formatPokemonName(it.name), it.type.name, it.power ?: 0) }
+
+        val ownType = damaging.filter { it.type in types }.take(2)
+        val chosen = ownType + (damaging - ownType.toSet()).take(4 - ownType.size)
+        val fallback = defaultMovesFor(types.firstOrNull() ?: "normal")
+        return chosen + fallback.take(4 - chosen.size)
+    }
+
+    private suspend fun fetchMove(name: String): MoveDetailDto =
+        moveCache[name] ?: api.getMove(name).also { moveCache[name] = it }
 
     private fun stubEntity(id: Int, rawName: String): PokemonEntity = PokemonEntity(
         id = id,
@@ -349,6 +390,12 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updateLastSync(timestamp: Long) = store.setLastSyncTimestamp(timestamp)
 }
 
+private const val MOVE_CANDIDATES = 16
+private const val MAX_MOVE_POWER = 150
+private val SELF_KO_MOVES = setOf("explosion", "self-destruct", "misty-explosion", "final-gambit")
+
+private fun PokemonEntity.isUpToDate() = isDetailed && ':' in movesCsv
+
 private fun String.extractTrailingId(): Int? =
     trimEnd('/').substringAfterLast('/').toIntOrNull()
 
@@ -356,17 +403,13 @@ private fun formatPokemonName(raw: String): String =
     raw.split("-").joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
 
 private fun PokemonEntity.toDomain(isShiny: Boolean = false): Pokemon {
-    val rawNames = movesCsv.split("|").map { it.trim() }.filter { it.isNotEmpty() }
-    val parsedMoves = if (rawNames.size >= 4) {
-        listOf(
-            PokemonMove(rawNames[0], "normal", 20),
-            PokemonMove(rawNames[1], primaryType, 26),
-            PokemonMove(rawNames[2], "normal", 24),
-            PokemonMove(rawNames[3], primaryType, 32)
-        )
-    } else {
-        defaultMovesFor(primaryType)
+    // Moves are stored as "name:type:power"; anything else falls back to the default set.
+    val stored = movesCsv.split("|").mapNotNull { entry ->
+        val parts = entry.split(":")
+        val power = parts.getOrNull(2)?.toIntOrNull()
+        if (parts.size == 3 && power != null) PokemonMove(parts[0], parts[1], power) else null
     }
+    val parsedMoves = stored.ifEmpty { defaultMovesFor(primaryType) }
     return Pokemon(
         id = id,
         name = name,

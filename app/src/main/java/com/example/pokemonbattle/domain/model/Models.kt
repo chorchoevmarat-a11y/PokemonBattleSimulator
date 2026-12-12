@@ -64,10 +64,10 @@ data class Pokemon(
 }
 
 fun defaultMovesFor(primaryType: String): List<PokemonMove> = listOf(
-    PokemonMove("Tackle", "normal", 20),
-    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Strike", primaryType, 26),
-    PokemonMove("Quick Attack", "normal", 22),
-    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Blast", primaryType, 32)
+    PokemonMove("Tackle", "normal", 40),
+    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Strike", primaryType, 60),
+    PokemonMove("Quick Attack", "normal", 40),
+    PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Blast", primaryType, 80)
 )
 
 data class BattleTeam(
