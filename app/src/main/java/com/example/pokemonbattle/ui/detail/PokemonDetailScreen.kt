@@ -116,7 +116,7 @@ fun PokemonDetailScreen(
                         style = MaterialTheme.typography.titleLarge
                     )
                     Text(
-                        text = "TYPE: ${p.primaryType.uppercase()}",
+                        text = "TYPE: ${p.typeLabel}",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )

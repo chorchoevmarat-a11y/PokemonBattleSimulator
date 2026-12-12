@@ -185,7 +185,7 @@ private fun PokemonGridCard(pokemon: Pokemon, onClick: () -> Unit) {
                 )
                 if (pokemon.isDetailed) {
                     Text(
-                        text = pokemon.primaryType.uppercase(),
+                        text = pokemon.typeLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )

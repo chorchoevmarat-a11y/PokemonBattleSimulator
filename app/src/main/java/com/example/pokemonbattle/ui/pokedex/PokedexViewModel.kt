@@ -71,11 +71,11 @@ class PokedexViewModel @Inject constructor(
                 val genRange = PokemonGeneration.entries.find { it.number == genFilter }?.range
                 val filtered = list.filter { p ->
                     val matchesGen = genRange == null || p.id in genRange
-                    val matchesType = typeFilter == null || p.primaryType == typeFilter
+                    val matchesType = typeFilter == null || p.primaryType == typeFilter || p.secondaryType == typeFilter
                     val matchesQuery = q.isEmpty() || p.name.lowercase().contains(q) || p.id.toString() == q
                     matchesGen && matchesType && matchesQuery
                 }
-                val types = list.filter { it.isDetailed }.map { it.primaryType }.distinct().sorted()
+                val types = list.filter { it.isDetailed }.flatMap { listOfNotNull(it.primaryType, it.secondaryType) }.distinct().sorted()
                 UiState.Success(
                     PokedexData(
                         pokemon = filtered,
