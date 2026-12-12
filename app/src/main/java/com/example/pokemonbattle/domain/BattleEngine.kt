@@ -44,33 +44,58 @@ object BattleEngine {
         LootEntry("max_revive", "Max Revive", "Revives a fainted ally at full HP", ItemRarity.ULTRA_RARE, 4)
     )
 
+    /** The 18-type chart: attacking type to the defending types it hits for 2x, 0.5x and 0x. */
     private val superEffectiveMap: Map<String, Set<String>> = mapOf(
-        "water" to setOf("fire", "rock", "ground"),
-        "fire" to setOf("grass", "bug", "ice", "steel"),
-        "grass" to setOf("water", "rock", "ground"),
+        "normal" to emptySet(),
+        "fire" to setOf("grass", "ice", "bug", "steel"),
+        "water" to setOf("fire", "ground", "rock"),
         "electric" to setOf("water", "flying"),
-        "rock" to setOf("fire", "flying", "bug", "ice"),
-        "ground" to setOf("electric", "fire", "rock", "poison", "steel"),
+        "grass" to setOf("water", "ground", "rock"),
         "ice" to setOf("grass", "ground", "flying", "dragon"),
-        "fighting" to setOf("normal", "rock", "ice", "dark", "steel"),
-        "psychic" to setOf("fighting", "poison"),
-        "ghost" to setOf("psychic", "ghost"),
-        "dark" to setOf("psychic", "ghost"),
-        "dragon" to setOf("dragon"),
-        "fairy" to setOf("fighting", "dragon", "dark"),
-        "flying" to setOf("grass", "fighting", "bug"),
+        "fighting" to setOf("normal", "ice", "rock", "dark", "steel"),
         "poison" to setOf("grass", "fairy"),
+        "ground" to setOf("fire", "electric", "poison", "rock", "steel"),
+        "flying" to setOf("grass", "fighting", "bug"),
+        "psychic" to setOf("fighting", "poison"),
         "bug" to setOf("grass", "psychic", "dark"),
-        "steel" to setOf("ice", "rock", "fairy")
+        "rock" to setOf("fire", "ice", "flying", "bug"),
+        "ghost" to setOf("psychic", "ghost"),
+        "dragon" to setOf("dragon"),
+        "dark" to setOf("psychic", "ghost"),
+        "steel" to setOf("ice", "rock", "fairy"),
+        "fairy" to setOf("fighting", "dragon", "dark")
     )
 
     private val notVeryEffectiveMap: Map<String, Set<String>> = mapOf(
-        "water" to setOf("water", "grass", "dragon"),
+        "normal" to setOf("rock", "steel"),
         "fire" to setOf("fire", "water", "rock", "dragon"),
+        "water" to setOf("water", "grass", "dragon"),
+        "electric" to setOf("electric", "grass", "dragon"),
         "grass" to setOf("fire", "grass", "poison", "flying", "bug", "dragon", "steel"),
-        "electric" to setOf("electric", "grass", "ground", "dragon"),
+        "ice" to setOf("fire", "water", "ice", "steel"),
+        "fighting" to setOf("poison", "flying", "psychic", "bug", "fairy"),
+        "poison" to setOf("poison", "ground", "rock", "ghost"),
+        "ground" to setOf("grass", "bug"),
+        "flying" to setOf("electric", "rock", "steel"),
+        "psychic" to setOf("psychic", "steel"),
+        "bug" to setOf("fire", "fighting", "poison", "flying", "ghost", "steel", "fairy"),
         "rock" to setOf("fighting", "ground", "steel"),
-        "normal" to setOf("rock", "steel")
+        "ghost" to setOf("dark"),
+        "dragon" to setOf("steel"),
+        "dark" to setOf("fighting", "dark", "fairy"),
+        "steel" to setOf("fire", "water", "electric", "steel"),
+        "fairy" to setOf("fire", "poison", "steel")
+    )
+
+    private val noEffectMap: Map<String, Set<String>> = mapOf(
+        "normal" to setOf("ghost"),
+        "electric" to setOf("ground"),
+        "fighting" to setOf("ghost"),
+        "poison" to setOf("steel"),
+        "ground" to setOf("flying"),
+        "psychic" to setOf("dark"),
+        "ghost" to setOf("normal"),
+        "dragon" to setOf("fairy")
     )
 
     fun generateRandomBag(random: Random = Random.Default): List<BagItem> {
@@ -104,6 +129,7 @@ object BattleEngine {
         val atk = attackType.lowercase()
         val def = defenderType.lowercase()
         return when {
+            noEffectMap[atk]?.contains(def) == true -> 0.0
             superEffectiveMap[atk]?.contains(def) == true -> 2.0
             notVeryEffectiveMap[atk]?.contains(def) == true -> 0.5
             else -> 1.0
@@ -121,7 +147,11 @@ object BattleEngine {
         val multiplier = typeMultiplier(move.type, defender.primaryType)
         val critMult = if (isCritical) 1.5 else 1.0
         val statRatio = (attacker.attack * attackBoost) / max(20.0, defender.defense * defenseBoost)
-        val damage = max(5, (move.power * statRatio * multiplier * critMult).roundToInt())
+        val damage = if (multiplier == 0.0) {
+            0
+        } else {
+            max(5, (move.power * statRatio * multiplier * critMult).roundToInt())
+        }
         return damage to multiplier
     }
 
@@ -292,8 +322,9 @@ object BattleEngine {
         )
         val critNote = if (isCrit) " Critical hit!" else ""
         val effNote = when {
-            mult >= 2.0 -> " It's super effective!"
-            mult <= 0.5 -> " It's not very effective..."
+            mult == 0.0 -> " It doesn't affect ${defender.pokemon.name}..."
+            mult > 1.0 -> " It's super effective!"
+            mult < 1.0 -> " It's not very effective..."
             else -> ""
         }
         logs += "${attacker.pokemon.name} used ${move.name} (-$damage HP).$critNote$effNote"

@@ -27,6 +27,14 @@ class BattleEngineTest {
     }
 
     @Test
+    fun chartHasResistancesAndImmunities() {
+        assertEquals(0.5, BattleEngine.typeMultiplier("ice", "water"), 0.001)
+        assertEquals(0.5, BattleEngine.typeMultiplier("fairy", "steel"), 0.001)
+        assertEquals(0.0, BattleEngine.typeMultiplier("electric", "ground"), 0.001)
+        assertEquals(0.0, BattleEngine.typeMultiplier("normal", "ghost"), 0.001)
+    }
+
+    @Test
     fun faintingCyclesToNextTrainerPokemonUntilVictory() {
         var state = BattleEngine.createInitialState(brock, listOf(squirtle, squirtle, squirtle), listOf(onix, onix))
         val waterGun = PokemonMove("Water Gun", "water", 26)
