@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Room
+import com.example.pokemonbattle.data.local.MIGRATION_2_3
 import com.example.pokemonbattle.data.local.PokemonDatabase
 import com.example.pokemonbattle.data.local.dao.PokemonDao
 import com.example.pokemonbattle.data.local.dao.TeamDao
@@ -66,6 +67,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): PokemonDatabase =
         Room.databaseBuilder(context, PokemonDatabase::class.java, "pokemon_battle.db")
+            .addMigrations(MIGRATION_2_3)
             .fallbackToDestructiveMigration()
             .build()
 

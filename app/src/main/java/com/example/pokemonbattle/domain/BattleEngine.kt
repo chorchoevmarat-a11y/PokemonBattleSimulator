@@ -136,6 +136,11 @@ object BattleEngine {
         }
     }
 
+    /** A dual-type defender multiplies both matchups, giving 4x, 0.25x or 0x. */
+    fun typeMultiplier(attackType: String, defender: Pokemon): Double =
+        typeMultiplier(attackType, defender.primaryType) *
+            (defender.secondaryType?.let { typeMultiplier(attackType, it) } ?: 1.0)
+
     fun calculateDamage(
         attacker: Pokemon,
         defender: Pokemon,
@@ -144,7 +149,7 @@ object BattleEngine {
         defenseBoost: Double = 1.0,
         isCritical: Boolean = false
     ): Pair<Int, Double> {
-        val multiplier = typeMultiplier(move.type, defender.primaryType)
+        val multiplier = typeMultiplier(move.type, defender)
         val critMult = if (isCritical) 1.5 else 1.0
         val statRatio = (attacker.attack * attackBoost) / max(20.0, defender.defense * defenseBoost)
         val damage = if (multiplier == 0.0) {

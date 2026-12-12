@@ -17,7 +17,7 @@ import com.example.pokemonbattle.data.local.entity.TrainerEntity
         TeamMemberEntity::class,
         TrainerEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class PokemonDatabase : RoomDatabase() {

@@ -169,6 +169,7 @@ class PokemonRepositoryImpl @Inject constructor(
         val shinyBack = detail.sprites.backShiny
             ?: shinyFront
         val primaryType = detail.types.minByOrNull { it.slot }?.type?.name ?: "normal"
+        val secondaryType = detail.types.sortedBy { it.slot }.getOrNull(1)?.type?.name
         val apiMoveNames = detail.moves.take(4).map { slot ->
             formatPokemonName(slot.move.name)
         }
@@ -177,6 +178,7 @@ class PokemonRepositoryImpl @Inject constructor(
             id = detail.id,
             name = formatPokemonName(detail.name),
             primaryType = primaryType,
+            secondaryType = secondaryType,
             hp = statMap["hp"] ?: 55,
             attack = statMap["attack"] ?: 55,
             defense = statMap["defense"] ?: 55,
@@ -381,7 +383,8 @@ private fun PokemonEntity.toDomain(isShiny: Boolean = false): Pokemon {
         moves = parsedMoves,
         speciesId = speciesId,
         isDetailed = isDetailed,
-        isShiny = isShiny
+        isShiny = isShiny,
+        secondaryType = secondaryType
     )
 }
 

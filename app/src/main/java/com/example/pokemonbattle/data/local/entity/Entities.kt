@@ -23,7 +23,8 @@ data class PokemonEntity(
     val shinyBackSpriteUrl: String = backSpriteUrl,
     val movesCsv: String = "",
     val speciesId: Int = id,
-    val isDetailed: Boolean = false
+    val isDetailed: Boolean = false,
+    val secondaryType: String? = null
 )
 
 @Entity(tableName = "teams")

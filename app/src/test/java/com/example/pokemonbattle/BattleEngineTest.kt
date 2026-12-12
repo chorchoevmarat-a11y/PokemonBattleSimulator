@@ -35,6 +35,19 @@ class BattleEngineTest {
     }
 
     @Test
+    fun dualTypesMultiplyBothMatchups() {
+        val geodude = Pokemon(74, "Geodude", "rock", 40, 80, 100, 20, spriteUrl = "", secondaryType = "ground")
+        assertEquals(4.0, BattleEngine.typeMultiplier("water", geodude), 0.001)
+        assertEquals(0.0, BattleEngine.typeMultiplier("electric", geodude), 0.001)
+    }
+
+    @Test
+    fun immuneTargetTakesNoDamage() {
+        val (damage, _) = BattleEngine.calculateDamage(squirtle, charizard.copy(secondaryType = "ground"), PokemonMove("Spark", "electric", 65))
+        assertEquals(0, damage)
+    }
+
+    @Test
     fun faintingCyclesToNextTrainerPokemonUntilVictory() {
         var state = BattleEngine.createInitialState(brock, listOf(squirtle, squirtle, squirtle), listOf(onix, onix))
         val waterGun = PokemonMove("Water Gun", "water", 26)

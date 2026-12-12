@@ -55,8 +55,10 @@ data class Pokemon(
     val moves: List<PokemonMove> = defaultMovesFor(primaryType),
     val speciesId: Int = id,
     val isDetailed: Boolean = true,
-    val isShiny: Boolean = false
+    val isShiny: Boolean = false,
+    val secondaryType: String? = null
 ) {
+    val typeLabel: String get() = listOfNotNull(primaryType, secondaryType).joinToString("/") { it.uppercase() }
     val activeFrontSprite: String get() = if (isShiny) shinyFrontSpriteUrl else frontSpriteUrl
     val activeBackSprite: String get() = if (isShiny) shinyBackSpriteUrl else backSpriteUrl
 }
