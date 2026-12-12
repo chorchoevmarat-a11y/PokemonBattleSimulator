@@ -116,20 +116,21 @@ fun TeamEditorScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
-            }
-            LazyColumn(modifier = Modifier.weight(1f)) {
-                items(availablePokemon, key = { it.id }) { p ->
-                    val checked = selectedIds.contains(p.id)
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            selectedIds = if (checked) selectedIds - p.id
-                            else if (selectedIds.size < 3) selectedIds + p.id
-                            else selectedIds
-                        }.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(checked = checked, onCheckedChange = null)
-                        Text("${p.name} (${p.primaryType})", modifier = Modifier.padding(start = 8.dp))
+            } else {
+                LazyColumn(modifier = Modifier.weight(1f)) {
+                    items(availablePokemon, key = { it.id }) { p ->
+                        val checked = selectedIds.contains(p.id)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedIds = if (checked) selectedIds - p.id
+                                else if (selectedIds.size < 3) selectedIds + p.id
+                                else selectedIds
+                            }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = checked, onCheckedChange = null)
+                            Text("${p.name} (${p.primaryType})", modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
             }
