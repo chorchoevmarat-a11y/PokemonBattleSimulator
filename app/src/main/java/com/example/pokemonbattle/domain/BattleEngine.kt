@@ -174,7 +174,8 @@ object BattleEngine {
             val maxHp = max(60, p.hp * 2)
             BattleCombatant(p, maxHp, maxHp)
         }
-        val trainerCombatants = trainerTeam.take(3).map { p ->
+        val trainerCombatants = trainerTeam.take(3).map { base ->
+            val p = TrainerMovesets.of(trainer.name, base.id)?.let { base.copy(moves = it) } ?: base
             val maxHp = max(60, p.hp * 2)
             BattleCombatant(p, maxHp, maxHp)
         }

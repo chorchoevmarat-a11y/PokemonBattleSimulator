@@ -88,7 +88,7 @@ data class Trainer(
     val squadIds: List<Int>,
     val isDefeated: Boolean
 ) {
-    /** The ladder gets harder: Brock, then Misty and Lt. Surge, then Blaine and Blue. */
+    /** The ladder gets harder: Giovanni, then Whitney and Lance, then Cynthia and Red. */
     val difficulty: Difficulty
         get() = when (trainerId) {
             1 -> Difficulty.EASY

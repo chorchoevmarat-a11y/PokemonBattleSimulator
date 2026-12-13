@@ -91,10 +91,10 @@ class PokemonRepositoryImpl @Inject constructor(
         }
         pokemonDao.insertStubsIfMissing(stubs)
 
-        // 2. Eagerly hydrate starters + Gym Leader roster in parallel batches so initial battles work right away
-        val priorityIds = (1..25).toList() + listOf(37, 58, 74, 95, 120, 121, 131, 143)
+        // 2. Eagerly hydrate starters + trainer roster in parallel batches so initial battles work right away
+        val priorityIds = ((1..25) + ROSTER_POKEMON_IDS).distinct()
         val existing = pokemonDao.getByIds(priorityIds).associateBy { it.id }
-        val toFetch = priorityIds.distinct().filter { existing[it]?.isUpToDate() != true }
+        val toFetch = priorityIds.filter { existing[it]?.isUpToDate() != true }
         toFetch.chunked(8).forEach { batch ->
             val hydrated = coroutineScope {
                 batch.map { id ->
@@ -361,16 +361,12 @@ class TrainerRepositoryImpl @Inject constructor(
         trainerDao.observeAll().map { list -> list.map { it.toDomain() } }
 
     override suspend fun ensureDefaultTrainers() {
-        if (trainerDao.count() > 0) return
-        trainerDao.upsertAll(
-            listOf(
-                TrainerEntity(1, "Brock", "Pewter Gym Leader", "rock", "74,95,74", false),
-                TrainerEntity(2, "Misty", "Cerulean Gym Leader", "water", "120,7,121", false),
-                TrainerEntity(3, "Lt. Surge", "Vermilion Gym Leader", "electric", "25,25,25", false),
-                TrainerEntity(4, "Blaine", "Cinnabar Gym Leader", "fire", "37,58,4", false),
-                TrainerEntity(5, "Champion Blue", "Indigo Plateau Champion", "water", "1,4,131", false)
-            )
-        )
+        // Also replaces rows left by an older roster. An unchanged trainer keeps its badge.
+        val outdated = TRAINER_ROSTER.filter { wanted ->
+            val stored = trainerDao.getById(wanted.trainerId)
+            stored == null || stored.name != wanted.name || stored.squadIdsCsv != wanted.squadIdsCsv
+        }
+        if (outdated.isNotEmpty()) trainerDao.upsertAll(outdated)
     }
 
     override suspend fun getTrainer(trainerId: Int): Trainer? =
