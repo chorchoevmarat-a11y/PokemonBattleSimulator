@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import com.example.pokemonbattle.data.local.entity.PokemonEntity
 import com.example.pokemonbattle.data.local.entity.TeamEntity
 import com.example.pokemonbattle.data.local.entity.TeamMemberEntity
@@ -41,10 +42,12 @@ interface PokemonDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertStubsIfMissing(items: List<PokemonEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    // @Upsert updates an existing row in place. REPLACE would delete it first, and the delete
+    // cascades to team_members, silently removing the Pokémon from saved teams.
+    @Upsert
     suspend fun upsertAll(items: List<PokemonEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(item: PokemonEntity)
 }
 
