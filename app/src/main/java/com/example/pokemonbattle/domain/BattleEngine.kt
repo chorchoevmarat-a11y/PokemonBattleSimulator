@@ -205,15 +205,17 @@ object BattleEngine {
         }
         val enemyMove = action.move
 
+        // A Pokemon sent in to replace a fainted one waits for the next turn, so the second
+        // attack only happens if the same Pokemon is still out.
         val playerFirst = current.activePlayer.pokemon.speed >= current.activeTrainer.pokemon.speed
         if (playerFirst) {
             current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
-            if (current.outcome == BattleOutcome.ONGOING && !current.activeTrainer.isFainted) {
+            if (current.outcome == BattleOutcome.ONGOING && current.trainerActiveIndex == state.trainerActiveIndex) {
                 current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs)
             }
         } else {
             current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs)
-            if (current.outcome == BattleOutcome.ONGOING && !current.activePlayer.isFainted) {
+            if (current.outcome == BattleOutcome.ONGOING && current.playerActiveIndex == state.playerActiveIndex) {
                 current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
             }
         }

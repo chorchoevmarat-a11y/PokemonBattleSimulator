@@ -61,6 +61,33 @@ class BattleEngineTest {
     }
 
     @Test
+    fun trainerReplacementDoesNotAttackOnTheTurnItEnters() {
+        val start = BattleEngine.createInitialState(brock, listOf(charizard), listOf(onix, onix))
+        val weakened = start.copy(
+            trainerSquad = listOf(start.trainerSquad[0].copy(currentHp = 1), start.trainerSquad[1])
+        )
+
+        val after = BattleEngine.executePlayerMove(weakened, PokemonMove("Surf", "water", 90))
+
+        assertEquals(1, after.trainerActiveIndex)
+        assertEquals(after.playerSquad[0].maxHp, after.playerSquad[0].currentHp)
+    }
+
+    @Test
+    fun playerReplacementDoesNotAttackOnTheTurnItEnters() {
+        // Onix is slower than Squirtle, so the player is the slow one here.
+        val start = BattleEngine.createInitialState(brock, listOf(onix, onix), listOf(squirtle))
+        val weakened = start.copy(
+            playerSquad = listOf(start.playerSquad[0].copy(currentHp = 1), start.playerSquad[1])
+        )
+
+        val after = BattleEngine.executePlayerMove(weakened, PokemonMove("Rock Slide", "rock", 75))
+
+        assertEquals(1, after.playerActiveIndex)
+        assertEquals(after.trainerSquad[0].maxHp, after.trainerSquad[0].currentHp)
+    }
+
+    @Test
     fun usingPotionConsumesItemAndHealsPokemon() {
         val fixedBag = listOf(BagItem("potion", "Potion", "Restores 25 HP", 3, ItemRarity.COMMON))
         val initial = BattleEngine.createInitialState(brock, listOf(squirtle), listOf(onix), fixedBag)
