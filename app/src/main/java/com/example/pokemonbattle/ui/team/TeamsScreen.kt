@@ -123,7 +123,7 @@ fun TeamsScreen(
                             val badge = if (trainer.isDefeated) " [BADGE]" else ""
                             Text("${trainer.name}$badge", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${trainer.title} · ${trainer.specialtyType.uppercase()}",
+                                "${trainer.title} · ${trainer.specialtyType.uppercase()} · ${trainer.difficulty.name}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

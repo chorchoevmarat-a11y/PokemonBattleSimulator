@@ -77,6 +77,9 @@ data class BattleTeam(
     val members: List<Pokemon>
 )
 
+/** How cleverly a trainer battles. */
+enum class Difficulty { EASY, NORMAL, HARD }
+
 data class Trainer(
     val trainerId: Int,
     val name: String,
@@ -84,7 +87,15 @@ data class Trainer(
     val specialtyType: String,
     val squadIds: List<Int>,
     val isDefeated: Boolean
-)
+) {
+    /** The ladder gets harder: Brock, then Misty and Lt. Surge, then Blaine and Blue. */
+    val difficulty: Difficulty
+        get() = when (trainerId) {
+            1 -> Difficulty.EASY
+            2, 3 -> Difficulty.NORMAL
+            else -> Difficulty.HARD
+        }
+}
 
 data class BattleCombatant(
     val pokemon: Pokemon,
@@ -114,7 +125,9 @@ data class BattleState(
     val log: List<String> = emptyList(),
     val outcome: BattleOutcome = BattleOutcome.ONGOING,
     val turnCounter: Int = 0,
-    val isPaused: Boolean = false
+    val isPaused: Boolean = false,
+    val trainerHealsLeft: Int = 1,
+    val trainerSwitchesLeft: Int = 1
 ) {
     val activePlayer: BattleCombatant get() = playerSquad[playerActiveIndex]
     val activeTrainer: BattleCombatant get() = trainerSquad[trainerActiveIndex]

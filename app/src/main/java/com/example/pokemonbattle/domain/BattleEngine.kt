@@ -4,6 +4,7 @@ import com.example.pokemonbattle.domain.model.BagItem
 import com.example.pokemonbattle.domain.model.BattleCombatant
 import com.example.pokemonbattle.domain.model.BattleOutcome
 import com.example.pokemonbattle.domain.model.BattleState
+import com.example.pokemonbattle.domain.model.Difficulty
 import com.example.pokemonbattle.domain.model.ItemRarity
 import com.example.pokemonbattle.domain.model.Pokemon
 import com.example.pokemonbattle.domain.model.PokemonMove
@@ -186,12 +187,22 @@ object BattleEngine {
         )
     }
 
-    fun executePlayerMove(state: BattleState, move: PokemonMove): BattleState {
+    fun executePlayerMove(state: BattleState, move: PokemonMove, random: Random = Random.Default): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
 
         val logs = mutableListOf<String>()
         var current = state
-        val enemyMove = pickTrainerMove(current)
+        val action = TrainerAi.pickAction(current, random)
+        // Healing and switching happen before any attack, as in the games.
+        if (action !is TrainerAction.Attack) {
+            current = applyTrainerAction(current, action, logs)
+            current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
+            return current.copy(
+                log = (current.log + logs).takeLast(6),
+                turnCounter = state.turnCounter + 1
+            )
+        }
+        val enemyMove = action.move
 
         val playerFirst = current.activePlayer.pokemon.speed >= current.activeTrainer.pokemon.speed
         if (playerFirst) {
@@ -212,7 +223,7 @@ object BattleEngine {
         )
     }
 
-    fun useItem(state: BattleState, itemId: String): BattleState {
+    fun useItem(state: BattleState, itemId: String, random: Random = Random.Default): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
         val item = state.bagItems.find { it.id == itemId && it.count > 0 } ?: return state
 
@@ -280,32 +291,48 @@ object BattleEngine {
             }
         }
 
-        val enemyMove = pickTrainerMove(updated)
-        updated = applyAttack(updated, attackerIsPlayer = false, move = enemyMove, logs = logs)
+        // Chosen from the state before your action, so the trainer cannot react to it.
+        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs)
         return updated.copy(
             log = (updated.log + logs).takeLast(6),
             turnCounter = state.turnCounter + 1
         )
     }
 
-    fun switchPlayerPokemon(state: BattleState, targetIndex: Int): BattleState {
+    fun switchPlayerPokemon(state: BattleState, targetIndex: Int, random: Random = Random.Default): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
         if (targetIndex !in state.playerSquad.indices) return state
         if (targetIndex == state.playerActiveIndex || state.playerSquad[targetIndex].isFainted) return state
 
         val logs = mutableListOf("Go, ${state.playerSquad[targetIndex].pokemon.name}!")
         var updated = state.copy(playerActiveIndex = targetIndex)
-        val enemyMove = pickTrainerMove(updated)
-        updated = applyAttack(updated, attackerIsPlayer = false, move = enemyMove, logs = logs)
+        // Chosen from the state before your action, so the trainer cannot react to it.
+        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs)
         return updated.copy(
             log = (updated.log + logs).takeLast(6),
             turnCounter = state.turnCounter + 1
         )
     }
 
-    private fun pickTrainerMove(state: BattleState): PokemonMove {
-        val moves = state.activeTrainer.pokemon.moves
-        return moves[state.turnCounter % moves.size]
+    private fun applyTrainerAction(
+        state: BattleState,
+        action: TrainerAction,
+        logs: MutableList<String>
+    ): BattleState = when (action) {
+        is TrainerAction.Attack -> applyAttack(state, attackerIsPlayer = false, move = action.move, logs = logs)
+        TrainerAction.Heal -> {
+            val active = state.activeTrainer
+            val healed = min(active.maxHp, active.currentHp + active.maxHp / 2)
+            val squad = state.trainerSquad.toMutableList()
+            squad[state.trainerActiveIndex] = active.copy(currentHp = healed)
+            logs += "${state.trainer.name} used a Potion! ${active.pokemon.name} recovered ${healed - active.currentHp} HP."
+            state.copy(trainerSquad = squad, trainerHealsLeft = state.trainerHealsLeft - 1)
+        }
+        is TrainerAction.Switch -> {
+            val incoming = state.trainerSquad[action.index].pokemon.name
+            logs += "${state.trainer.name} withdrew ${state.activeTrainer.pokemon.name} and sent out $incoming!"
+            state.copy(trainerActiveIndex = action.index, trainerSwitchesLeft = state.trainerSwitchesLeft - 1)
+        }
     }
 
     private fun applyAttack(
@@ -344,7 +371,12 @@ object BattleEngine {
             newSquad[baseState.trainerActiveIndex] = defender.copy(currentHp = newHp)
             if (newHp == 0) {
                 logs += "${baseState.trainer.name}'s ${defender.pokemon.name} fainted!"
-                val nextIndex = newSquad.indexOfFirst { !it.isFainted }
+                // A Hard trainer sends the best answer to you; the others go in party order.
+                val nextIndex = if (baseState.trainer.difficulty == Difficulty.HARD) {
+                    TrainerAi.bestMatchup(newSquad, attacker.pokemon) ?: -1
+                } else {
+                    newSquad.indexOfFirst { !it.isFainted }
+                }
                 if (nextIndex == -1) {
                     logs += "You defeated ${baseState.trainer.name}!"
                     baseState.copy(trainerSquad = newSquad, outcome = BattleOutcome.PLAYER_WON)
