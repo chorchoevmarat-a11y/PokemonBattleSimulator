@@ -8,14 +8,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -44,6 +48,8 @@ fun TeamEditorRoute(
     val pokemonList by viewModel.availablePokemon.collectAsStateWithLifecycle()
     val error by viewModel.validationError.collectAsStateWithLifecycle()
     val existingTeam by viewModel.existingTeam.collectAsStateWithLifecycle()
+    val allPokemon by viewModel.allPokemon.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
 
     LaunchedEffect(teamId) { viewModel.loadTeam(teamId) }
 
@@ -51,6 +57,9 @@ fun TeamEditorRoute(
         availablePokemon = pokemonList,
         validationError = error,
         initialTeam = existingTeam,
+        allPokemon = allPokemon,
+        searchQuery = searchQuery,
+        onSearchChange = viewModel::updateSearch,
         onBack = onDone,
         onSave = { name, note, ids ->
             viewModel.saveTeam(teamId, name, note, ids, onDone)
@@ -65,7 +74,10 @@ fun TeamEditorScreen(
     validationError: String?,
     onBack: () -> Unit,
     onSave: (name: String, note: String, selectedIds: List<Int>) -> Unit,
-    initialTeam: BattleTeam? = null
+    initialTeam: BattleTeam? = null,
+    allPokemon: List<Pokemon> = availablePokemon,
+    searchQuery: String = "",
+    onSearchChange: (String) -> Unit = {}
 ) {
     // Keyed by the loaded team so the form is pre-filled once an existing team arrives.
     var teamName by rememberSaveable(initialTeam?.teamId) { mutableStateOf(initialTeam?.teamName ?: "") }
@@ -110,9 +122,39 @@ fun TeamEditorScreen(
                 text = "Pick 3 Pokémon (${selectedIds.size}/3 selected)",
                 style = MaterialTheme.typography.titleSmall
             )
+            if (selectedIds.isNotEmpty()) {
+                // The picks stay visible while searching; tap one to remove it.
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(selectedIds, key = { it }) { id ->
+                        val name = allPokemon.find { it.id == id }?.name ?: "#$id"
+                        InputChip(
+                            selected = true,
+                            onClick = { selectedIds = selectedIds - id },
+                            label = { Text(name) },
+                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Remove $name") }
+                        )
+                    }
+                }
+            }
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = onSearchChange,
+                placeholder = { Text("Search name, # or type") },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { onSearchChange("") }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
             if (availablePokemon.isEmpty()) {
                 Text(
-                    text = "No Pokémon cached yet. Open the Pokédex while online to download them.",
+                    text = if (searchQuery.isNotBlank()) "No Pokémon match your search."
+                    else "No Pokémon cached yet. Open the Pokédex while online to download them.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )

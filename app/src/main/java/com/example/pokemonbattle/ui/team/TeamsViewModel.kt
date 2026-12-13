@@ -59,8 +59,29 @@ class TeamEditorViewModel @Inject constructor(
     pokemonRepository: PokemonRepository
 ) : ViewModel() {
 
-    val availablePokemon: StateFlow<List<Pokemon>> = pokemonRepository.observePokedex()
+    val allPokemon: StateFlow<List<Pokemon>> = pokemonRepository.observePokedex()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery
+
+    /** The Pokémon matching the search box, by name, number or type. */
+    val availablePokemon: StateFlow<List<Pokemon>> =
+        combine(pokemonRepository.observePokedex(), _searchQuery) { list, query ->
+            val q = query.trim().lowercase().removePrefix("#")
+            if (q.isEmpty()) {
+                list
+            } else {
+                list.filter {
+                    q in it.name.lowercase() || it.id.toString() == q ||
+                        q == it.primaryType || q == it.secondaryType
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun updateSearch(query: String) {
+        _searchQuery.value = query
+    }
 
     private val _validationError = MutableStateFlow<String?>(null)
     val validationError: StateFlow<String?> = _validationError

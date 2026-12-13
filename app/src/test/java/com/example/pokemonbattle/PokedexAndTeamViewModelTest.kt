@@ -54,6 +54,25 @@ class PokedexAndTeamViewModelTest {
     }
 
     @Test
+    fun teamEditorSearchFindsByNameNumberOrType() = runTest {
+        val vm = TeamEditorViewModel(
+            FakeTeamRepository(),
+            FakePokemonRepository(
+                listOf(
+                    Pokemon(4, "Charmander", "fire", 39, 52, 43, 65, ""),
+                    Pokemon(906, "Sprigatito", "grass", 40, 61, 54, 65, "")
+                )
+            )
+        )
+
+        for (query in listOf("sprig", "#906", "grass")) {
+            vm.updateSearch(query)
+            val found = vm.availablePokemon.first { it.size == 1 }
+            assertEquals("Sprigatito", found.single().name)
+        }
+    }
+
+    @Test
     fun teamEditorRejectsBlankNameAndWrongSquadSize() = runTest {
         val fakeTeamRepo = FakeTeamRepository()
         val vm = TeamEditorViewModel(fakeTeamRepo, FakePokemonRepository(emptyList()))
