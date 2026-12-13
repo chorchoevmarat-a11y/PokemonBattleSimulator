@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.pokemonbattle.data.repository.PokemonRepository
 import com.example.pokemonbattle.data.repository.TrainerRepository
 import com.example.pokemonbattle.domain.model.Pokemon
+import com.example.pokemonbattle.domain.model.UNKNOWN_TYPE
 import com.example.pokemonbattle.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -75,7 +76,7 @@ class PokedexViewModel @Inject constructor(
                     val matchesQuery = q.isEmpty() || p.name.lowercase().contains(q) || p.id.toString() == q
                     matchesGen && matchesType && matchesQuery
                 }
-                val types = list.filter { it.isDetailed }.flatMap { listOfNotNull(it.primaryType, it.secondaryType) }.distinct().sorted()
+                val types = list.flatMap { listOfNotNull(it.primaryType, it.secondaryType) }.filter { it != UNKNOWN_TYPE }.distinct().sorted()
                 UiState.Success(
                     PokedexData(
                         pokemon = filtered,

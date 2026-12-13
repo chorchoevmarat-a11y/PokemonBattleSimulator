@@ -16,6 +16,7 @@ import com.example.pokemonbattle.data.remote.dto.PokemonSpeciesDto
 import com.example.pokemonbattle.data.remote.dto.SpritesDto
 import com.example.pokemonbattle.data.remote.dto.StatSlotDto
 import com.example.pokemonbattle.data.remote.dto.TypeDetailDto
+import com.example.pokemonbattle.data.remote.dto.TypeMemberDto
 import com.example.pokemonbattle.data.remote.dto.TypeSlotDto
 import com.example.pokemonbattle.data.repository.PokemonRepositoryImpl
 import com.example.pokemonbattle.data.repository.SettingsRepository
@@ -70,6 +71,25 @@ class RepositoryAndSettingsTest {
         val names = repo.observePokedex().first().map { it.name }
         assertEquals(listOf("Bulbasaur", "Ivysaur", "Mr Mime"), names)
         assertTrue(repo.observePokedex().first().none { it.isDetailed })
+    }
+
+    @Test
+    fun refreshFillsInRealTypesForEveryStub() = runTest {
+        val url = "https://pokeapi.co/api/v2/pokemon/81/"
+        val api = FakeApi(
+            list = PokemonListResponseDto(1, listOf(NamedResourceDto("magnemite", url))),
+            types = mapOf(
+                "steel" to TypeDetailDto("steel", listOf(TypeMemberDto(2, NamedResourceDto("magnemite", url)))),
+                "electric" to TypeDetailDto("electric", listOf(TypeMemberDto(1, NamedResourceDto("magnemite", url))))
+            )
+        )
+        val repo = PokemonRepositoryImpl(api, FakeDao())
+
+        repo.refreshPokedex(limit = 1)
+
+        val magnemite = repo.observePokedex().first().single()
+        assertEquals("electric", magnemite.primaryType)
+        assertEquals("steel", magnemite.secondaryType)
     }
 
     @Test
@@ -219,7 +239,8 @@ private class FakeApi(
     private val list: PokemonListResponseDto = PokemonListResponseDto(),
     private val listError: Throwable? = null,
     private val detail: PokemonDetailDto? = null,
-    private val moves: Map<String, MoveDetailDto> = emptyMap()
+    private val moves: Map<String, MoveDetailDto> = emptyMap(),
+    private val types: Map<String, TypeDetailDto> = emptyMap()
 ) : PokeApiService {
     var detailCalls = 0
 
@@ -236,7 +257,7 @@ private class FakeApi(
     override suspend fun getPokemonSpecies(id: Int): PokemonSpeciesDto = throw UnsupportedOperationException()
     override suspend fun getEvolutionChain(url: String): EvolutionChainResponseDto = throw UnsupportedOperationException()
     override suspend fun getMove(name: String): MoveDetailDto = moves[name] ?: throw IOException("no move $name")
-    override suspend fun getTypeDetail(name: String): TypeDetailDto = throw UnsupportedOperationException()
+    override suspend fun getTypeDetail(name: String): TypeDetailDto = types[name] ?: throw IOException("no type $name")
 }
 
 private class FakeDao : PokemonDao {
@@ -244,6 +265,10 @@ private class FakeDao : PokemonDao {
 
     override fun observeAll(): Flow<List<PokemonEntity>> = items.map { it.values.sortedBy { e -> e.id } }
     override fun observeById(id: Int): Flow<PokemonEntity?> = items.map { it[id] }
+    override suspend fun setStubTypes(id: Int, primary: String, secondary: String?) {
+        val row = items.value[id] ?: return
+        if (!row.isDetailed) items.value = items.value + (id to row.copy(primaryType = primary, secondaryType = secondary))
+    }
     override suspend fun getById(id: Int): PokemonEntity? = items.value[id]
     override suspend fun getByIds(ids: List<Int>): List<PokemonEntity> = ids.mapNotNull { items.value[it] }
     override suspend fun count(): Int = items.value.size

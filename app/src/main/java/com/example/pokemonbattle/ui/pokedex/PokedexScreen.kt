@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.pokemonbattle.domain.model.Pokemon
+import com.example.pokemonbattle.domain.model.UNKNOWN_TYPE
 import com.example.pokemonbattle.ui.components.EmptyView
 import com.example.pokemonbattle.ui.components.ErrorView
 import com.example.pokemonbattle.ui.components.LoadingView
@@ -183,7 +184,7 @@ private fun PokemonGridCard(pokemon: Pokemon, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (pokemon.isDetailed) {
+                if (pokemon.primaryType != UNKNOWN_TYPE) {
                     Text(
                         text = pokemon.typeLabel,
                         style = MaterialTheme.typography.labelMedium,

@@ -39,6 +39,9 @@ data class PokemonSpeciesInfo(
     val forms: List<PokemonForm>
 )
 
+/** Type of a Pokémon whose types have not been downloaded yet. */
+const val UNKNOWN_TYPE = "unknown"
+
 data class Pokemon(
     val id: Int,
     val name: String,
@@ -63,12 +66,15 @@ data class Pokemon(
     val activeBackSprite: String get() = if (isShiny) shinyBackSpriteUrl else backSpriteUrl
 }
 
-fun defaultMovesFor(primaryType: String): List<PokemonMove> = listOf(
+fun defaultMovesFor(type: String): List<PokemonMove> {
+    val primaryType = if (type == UNKNOWN_TYPE) "normal" else type
+    return listOf(
     PokemonMove("Tackle", "normal", 40),
     PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Strike", primaryType, 60),
     PokemonMove("Quick Attack", "normal", 40),
     PokemonMove("${primaryType.replaceFirstChar { it.uppercase() }} Blast", primaryType, 80)
-)
+    )
+}
 
 data class BattleTeam(
     val teamId: Long = 0L,

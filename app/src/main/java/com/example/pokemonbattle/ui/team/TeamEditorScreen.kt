@@ -129,7 +129,7 @@ fun TeamEditorScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(checked = checked, onCheckedChange = null)
-                            Text("${p.name} (${p.primaryType})", modifier = Modifier.padding(start = 8.dp))
+                            Text("${p.name} (${p.typeLabel.lowercase()})", modifier = Modifier.padding(start = 8.dp))
                         }
                     }
                 }

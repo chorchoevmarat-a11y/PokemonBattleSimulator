@@ -111,7 +111,14 @@ data class ChainLinkDto(
 @Serializable
 data class TypeDetailDto(
     val name: String,
+    val pokemon: List<TypeMemberDto> = emptyList(),
     @SerialName("damage_relations") val damageRelations: DamageRelationsDto = DamageRelationsDto()
+)
+
+@Serializable
+data class TypeMemberDto(
+    val slot: Int,
+    val pokemon: NamedResourceDto
 )
 
 @Serializable

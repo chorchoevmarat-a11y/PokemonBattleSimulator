@@ -21,6 +21,7 @@ import com.example.pokemonbattle.domain.model.PokemonForm
 import com.example.pokemonbattle.domain.model.PokemonMove
 import com.example.pokemonbattle.domain.model.PokemonSpeciesInfo
 import com.example.pokemonbattle.domain.model.Trainer
+import com.example.pokemonbattle.domain.model.UNKNOWN_TYPE
 import com.example.pokemonbattle.domain.model.defaultMovesFor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -90,6 +91,7 @@ class PokemonRepositoryImpl @Inject constructor(
             stubEntity(id, res.name)
         }
         pokemonDao.insertStubsIfMissing(stubs)
+        pokemonDao.setAllStubTypes(fetchAllTypes())
 
         // 2. Eagerly hydrate starters + trainer roster in parallel batches so initial battles work right away
         val priorityIds = ((1..25) + ROSTER_POKEMON_IDS).distinct()
@@ -235,10 +237,28 @@ class PokemonRepositoryImpl @Inject constructor(
     private suspend fun fetchMove(name: String): MoveDetailDto =
         moveCache[name] ?: api.getMove(name).also { moveCache[name] = it }
 
+    /**
+     * The types of every Pokémon in 18 requests, one per type, instead of one per Pokémon.
+     * A request that fails only leaves that type's Pokémon unfilled until the next refresh.
+     */
+    private suspend fun fetchAllTypes(): Map<Int, List<String>> = coroutineScope {
+        ALL_TYPES.map { type -> async { runCatching { api.getTypeDetail(type) }.getOrNull() } }
+            .awaitAll()
+            .filterNotNull()
+            .flatMap { detail ->
+                detail.pokemon.mapNotNull { member ->
+                    val id = member.pokemon.url.extractTrailingId() ?: return@mapNotNull null
+                    Triple(id, member.slot, detail.name)
+                }
+            }
+            .groupBy { it.first }
+            .mapValues { (_, slots) -> slots.sortedBy { it.second }.map { it.third } }
+    }
+
     private fun stubEntity(id: Int, rawName: String): PokemonEntity = PokemonEntity(
         id = id,
         name = formatPokemonName(rawName),
-        primaryType = "normal",
+        primaryType = UNKNOWN_TYPE,
         hp = 60,
         attack = 60,
         defense = 55,
@@ -386,6 +406,10 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updateLastSync(timestamp: Long) = store.setLastSyncTimestamp(timestamp)
 }
 
+private val ALL_TYPES = listOf(
+    "normal", "fire", "water", "electric", "grass", "ice", "fighting", "poison", "ground",
+    "flying", "psychic", "bug", "rock", "ghost", "dragon", "dark", "steel", "fairy"
+)
 private const val MOVE_CANDIDATES = 16
 private const val MAX_MOVE_POWER = 150
 private val SELF_KO_MOVES = setOf("explosion", "self-destruct", "misty-explosion", "final-gambit")

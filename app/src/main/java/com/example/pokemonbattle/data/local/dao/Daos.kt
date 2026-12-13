@@ -29,6 +29,15 @@ interface PokemonDao {
     @Query("SELECT COUNT(*) FROM pokemon")
     suspend fun count(): Int
 
+    /** Updates in place, so a Pokémon that is in a team stays in it. Detailed rows are left alone. */
+    @Query("UPDATE pokemon SET primaryType = :primary, secondaryType = :secondary WHERE id = :id AND isDetailed = 0")
+    suspend fun setStubTypes(id: Int, primary: String, secondary: String?)
+
+    @Transaction
+    suspend fun setAllStubTypes(types: Map<Int, List<String>>) {
+        types.forEach { (id, names) -> setStubTypes(id, names[0], names.getOrNull(1)) }
+    }
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertStubsIfMissing(items: List<PokemonEntity>)
 
