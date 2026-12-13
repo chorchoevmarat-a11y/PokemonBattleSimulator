@@ -88,6 +88,19 @@ class BattleEngineTest {
     }
 
     @Test
+    fun aTurnIsReportedOneAttackAtATime() {
+        val start = BattleEngine.createInitialState(brock, listOf(charizard), listOf(onix))
+        val attackers = mutableListOf<Boolean?>()
+
+        BattleEngine.executePlayerMove(start, PokemonMove("Scratch", "normal", 20)) {
+            attackers += it.playerAttacking
+        }
+
+        // Charizard is faster, so your hit is shown before the reply.
+        assertEquals(listOf(true, false), attackers)
+    }
+
+    @Test
     fun usingPotionConsumesItemAndHealsPokemon() {
         val fixedBag = listOf(BagItem("potion", "Potion", "Restores 25 HP", 3, ItemRarity.COMMON))
         val initial = BattleEngine.createInitialState(brock, listOf(squirtle), listOf(onix), fixedBag)

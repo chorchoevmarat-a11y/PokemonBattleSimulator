@@ -2,6 +2,7 @@ package com.example.pokemonbattle.domain
 
 import com.example.pokemonbattle.domain.model.BagItem
 import com.example.pokemonbattle.domain.model.BattleCombatant
+import com.example.pokemonbattle.domain.model.BattleFrame
 import com.example.pokemonbattle.domain.model.BattleOutcome
 import com.example.pokemonbattle.domain.model.BattleState
 import com.example.pokemonbattle.domain.model.Difficulty
@@ -188,7 +189,12 @@ object BattleEngine {
         )
     }
 
-    fun executePlayerMove(state: BattleState, move: PokemonMove, random: Random = Random.Default): BattleState {
+    fun executePlayerMove(
+        state: BattleState,
+        move: PokemonMove,
+        random: Random = Random.Default,
+        onFrame: (BattleFrame) -> Unit = {}
+    ): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
 
         val logs = mutableListOf<String>()
@@ -196,8 +202,8 @@ object BattleEngine {
         val action = TrainerAi.pickAction(current, random)
         // Healing and switching happen before any attack, as in the games.
         if (action !is TrainerAction.Attack) {
-            current = applyTrainerAction(current, action, logs)
-            current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
+            current = applyTrainerAction(current, action, logs, onFrame)
+            current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs, onFrame = onFrame)
             return current.copy(
                 log = (current.log + logs).takeLast(6),
                 turnCounter = state.turnCounter + 1
@@ -209,14 +215,14 @@ object BattleEngine {
         // attack only happens if the same Pokemon is still out.
         val playerFirst = current.activePlayer.pokemon.speed >= current.activeTrainer.pokemon.speed
         if (playerFirst) {
-            current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
+            current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs, onFrame = onFrame)
             if (current.outcome == BattleOutcome.ONGOING && current.trainerActiveIndex == state.trainerActiveIndex) {
-                current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs)
+                current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs, onFrame = onFrame)
             }
         } else {
-            current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs)
+            current = applyAttack(current, attackerIsPlayer = false, move = enemyMove, logs = logs, onFrame = onFrame)
             if (current.outcome == BattleOutcome.ONGOING && current.playerActiveIndex == state.playerActiveIndex) {
-                current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs)
+                current = applyAttack(current, attackerIsPlayer = true, move = move, logs = logs, onFrame = onFrame)
             }
         }
 
@@ -226,7 +232,12 @@ object BattleEngine {
         )
     }
 
-    fun useItem(state: BattleState, itemId: String, random: Random = Random.Default): BattleState {
+    fun useItem(
+        state: BattleState,
+        itemId: String,
+        random: Random = Random.Default,
+        onFrame: (BattleFrame) -> Unit = {}
+    ): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
         val item = state.bagItems.find { it.id == itemId && it.count > 0 } ?: return state
 
@@ -295,14 +306,21 @@ object BattleEngine {
         }
 
         // Chosen from the state before your action, so the trainer cannot react to it.
-        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs)
+        // Show what you did before the trainer answers.
+        onFrame(BattleFrame(updated.copy(log = (updated.log + logs).takeLast(6))))
+        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs, onFrame)
         return updated.copy(
             log = (updated.log + logs).takeLast(6),
             turnCounter = state.turnCounter + 1
         )
     }
 
-    fun switchPlayerPokemon(state: BattleState, targetIndex: Int, random: Random = Random.Default): BattleState {
+    fun switchPlayerPokemon(
+        state: BattleState,
+        targetIndex: Int,
+        random: Random = Random.Default,
+        onFrame: (BattleFrame) -> Unit = {}
+    ): BattleState {
         if (state.outcome != BattleOutcome.ONGOING) return state
         if (targetIndex !in state.playerSquad.indices) return state
         if (targetIndex == state.playerActiveIndex || state.playerSquad[targetIndex].isFainted) return state
@@ -310,7 +328,9 @@ object BattleEngine {
         val logs = mutableListOf("Go, ${state.playerSquad[targetIndex].pokemon.name}!")
         var updated = state.copy(playerActiveIndex = targetIndex)
         // Chosen from the state before your action, so the trainer cannot react to it.
-        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs)
+        // Show what you did before the trainer answers.
+        onFrame(BattleFrame(updated.copy(log = (updated.log + logs).takeLast(6))))
+        updated = applyTrainerAction(updated, TrainerAi.pickAction(state, random), logs, onFrame)
         return updated.copy(
             log = (updated.log + logs).takeLast(6),
             turnCounter = state.turnCounter + 1
@@ -320,9 +340,10 @@ object BattleEngine {
     private fun applyTrainerAction(
         state: BattleState,
         action: TrainerAction,
-        logs: MutableList<String>
+        logs: MutableList<String>,
+        onFrame: (BattleFrame) -> Unit
     ): BattleState = when (action) {
-        is TrainerAction.Attack -> applyAttack(state, attackerIsPlayer = false, move = action.move, logs = logs)
+        is TrainerAction.Attack -> applyAttack(state, attackerIsPlayer = false, move = action.move, logs = logs, onFrame = onFrame)
         TrainerAction.Heal -> {
             val active = state.activeTrainer
             val healed = min(active.maxHp, active.currentHp + active.maxHp / 2)
@@ -330,11 +351,13 @@ object BattleEngine {
             squad[state.trainerActiveIndex] = active.copy(currentHp = healed)
             logs += "${state.trainer.name} used a Potion! ${active.pokemon.name} recovered ${healed - active.currentHp} HP."
             state.copy(trainerSquad = squad, trainerHealsLeft = state.trainerHealsLeft - 1)
+                .also { onFrame(BattleFrame(it.copy(log = (it.log + logs).takeLast(6)))) }
         }
         is TrainerAction.Switch -> {
             val incoming = state.trainerSquad[action.index].pokemon.name
             logs += "${state.trainer.name} withdrew ${state.activeTrainer.pokemon.name} and sent out $incoming!"
             state.copy(trainerActiveIndex = action.index, trainerSwitchesLeft = state.trainerSwitchesLeft - 1)
+                .also { onFrame(BattleFrame(it.copy(log = (it.log + logs).takeLast(6)))) }
         }
     }
 
@@ -342,7 +365,8 @@ object BattleEngine {
         state: BattleState,
         attackerIsPlayer: Boolean,
         move: PokemonMove,
-        logs: MutableList<String>
+        logs: MutableList<String>,
+        onFrame: (BattleFrame) -> Unit
     ): BattleState {
         val attacker = if (attackerIsPlayer) state.activePlayer else state.activeTrainer
         val defender = if (attackerIsPlayer) state.activeTrainer else state.activePlayer
@@ -369,7 +393,14 @@ object BattleEngine {
 
         val baseState = if (isCrit) state.copy(guaranteedCritNext = false) else state
         val newHp = max(0, defender.currentHp - damage)
-        return if (attackerIsPlayer) {
+        // The hit is shown first, with the defender still out even if it is about to faint.
+        val hitSquad = (if (attackerIsPlayer) baseState.trainerSquad else baseState.playerSquad).toMutableList()
+        hitSquad[if (attackerIsPlayer) baseState.trainerActiveIndex else baseState.playerActiveIndex] =
+            defender.copy(currentHp = newHp)
+        val hit = if (attackerIsPlayer) baseState.copy(trainerSquad = hitSquad) else baseState.copy(playerSquad = hitSquad)
+        onFrame(BattleFrame(hit.copy(log = (hit.log + logs).takeLast(6)), attackerIsPlayer))
+
+        val result = if (attackerIsPlayer) {
             val newSquad = baseState.trainerSquad.toMutableList()
             newSquad[baseState.trainerActiveIndex] = defender.copy(currentHp = newHp)
             if (newHp == 0) {
@@ -407,5 +438,7 @@ object BattleEngine {
                 baseState.copy(playerSquad = newSquad)
             }
         }
+        if (newHp == 0) onFrame(BattleFrame(result.copy(log = (result.log + logs).takeLast(6))))
+        return result
     }
 }

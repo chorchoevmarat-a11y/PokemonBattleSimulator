@@ -7,6 +7,7 @@ import com.example.pokemonbattle.data.repository.PokemonRepository
 import com.example.pokemonbattle.data.repository.TeamRepository
 import com.example.pokemonbattle.data.repository.TrainerRepository
 import com.example.pokemonbattle.domain.BattleEngine
+import com.example.pokemonbattle.domain.model.BattleFrame
 import com.example.pokemonbattle.domain.model.BattleOutcome
 import com.example.pokemonbattle.domain.model.BattleState
 import com.example.pokemonbattle.domain.model.PokemonMove
@@ -14,9 +15,13 @@ import com.example.pokemonbattle.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** How long each step of a turn stays on screen. */
+private const val STEP_MILLIS = 1_200L
 
 @HiltViewModel
 class BattleViewModel @Inject constructor(
@@ -63,23 +68,42 @@ class BattleViewModel @Inject constructor(
         }
     }
 
-    fun useMove(move: PokemonMove) {
+    fun useMove(move: PokemonMove) = playTurn { state, onFrame ->
+        BattleEngine.executePlayerMove(state, move, onFrame = onFrame)
+    }
+
+    fun useItem(itemId: String) = playTurn { state, onFrame ->
+        BattleEngine.useItem(state, itemId, onFrame = onFrame)
+    }
+
+    fun switchTo(index: Int) = playTurn { state, onFrame ->
+        BattleEngine.switchPlayerPokemon(state, index, onFrame = onFrame)
+    }
+
+    /** Resolves the whole turn at once, then shows it step by step. */
+    private fun playTurn(turn: (BattleState, (BattleFrame) -> Unit) -> BattleState) {
         val current = (_uiState.value as? UiState.Success)?.data ?: return
-        val next = BattleEngine.executePlayerMove(current, move)
-        _uiState.value = UiState.Success(next)
-        if (next.outcome == BattleOutcome.PLAYER_WON) {
-            viewModelScope.launch { trainerRepository.markDefeated(next.trainer.trainerId) }
+        if (current.isAnimating) return
+        val frames = mutableListOf<BattleFrame>()
+        val next = turn(current) { frames += it }
+        if (next == current) return
+        viewModelScope.launch {
+            var actionId = current.actionId
+            frames.forEach { frame ->
+                show(frame.state.copy(isAnimating = true, playerAttacking = frame.playerAttacking, actionId = ++actionId))
+                delay(STEP_MILLIS)
+            }
+            show(next.copy(isAnimating = false, playerAttacking = null, actionId = actionId))
+            if (next.outcome == BattleOutcome.PLAYER_WON) {
+                trainerRepository.markDefeated(next.trainer.trainerId)
+            }
         }
     }
 
-    fun useItem(itemId: String) {
-        val current = (_uiState.value as? UiState.Success)?.data ?: return
-        _uiState.value = UiState.Success(BattleEngine.useItem(current, itemId))
-    }
-
-    fun switchTo(index: Int) {
-        val current = (_uiState.value as? UiState.Success)?.data ?: return
-        _uiState.value = UiState.Success(BattleEngine.switchPlayerPokemon(current, index))
+    /** Keeps the paused flag, which can change while a turn is playing. */
+    private fun show(state: BattleState) {
+        val paused = (_uiState.value as? UiState.Success)?.data?.isPaused ?: false
+        _uiState.value = UiState.Success(state.copy(isPaused = paused))
     }
 
     /** The app went to the background (paused) or came back (resumed). */

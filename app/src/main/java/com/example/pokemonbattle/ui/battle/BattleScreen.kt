@@ -47,7 +47,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextOverflow
@@ -132,18 +134,44 @@ private fun Classic2DBattleContent(
     onRunOrFinish: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val playerLungeX = remember { Animatable(0f) }
-    val enemyShakeX = remember { Animatable(0f) }
+    val playerX = remember { Animatable(0f) }
+    val enemyX = remember { Animatable(0f) }
+    val playerFlash = remember { Animatable(1f) }
+    val enemyFlash = remember { Animatable(1f) }
 
-    LaunchedEffect(battle.turnCounter) {
-        if (battle.turnCounter > 0) {
-            playerLungeX.animateTo(28f, tween(90))
-            enemyShakeX.animateTo(-14f, tween(55))
-            enemyShakeX.animateTo(14f, tween(55))
-            enemyShakeX.animateTo(0f, tween(55))
-            playerLungeX.animateTo(0f, tween(110))
+    // The attacker lunges, then the target shakes and blinks while its HP bar drains.
+    LaunchedEffect(battle.actionId) {
+        val byPlayer = battle.playerAttacking ?: return@LaunchedEffect
+        val attacker = if (byPlayer) playerX else enemyX
+        val target = if (byPlayer) enemyX else playerX
+        val targetFlash = if (byPlayer) enemyFlash else playerFlash
+        val forward = if (byPlayer) 90f else -90f
+        attacker.animateTo(forward, tween(180))
+        attacker.animateTo(0f, tween(180))
+        repeat(3) {
+            targetFlash.snapTo(0.15f)
+            target.animateTo(-22f, tween(50))
+            targetFlash.snapTo(1f)
+            target.animateTo(22f, tween(50))
         }
+        target.animateTo(0f, tween(50))
     }
+
+    // A fainted Pokémon fades out; a newly sent out one grows in.
+    val playerPresence by animateFloatAsState(
+        targetValue = if (battle.activePlayer.isFainted) 0f else 1f,
+        animationSpec = tween(400, delayMillis = if (battle.activePlayer.isFainted) 700 else 0),
+        label = "Your Pokémon fainting"
+    )
+    val enemyPresence by animateFloatAsState(
+        targetValue = if (battle.activeTrainer.isFainted) 0f else 1f,
+        animationSpec = tween(400, delayMillis = if (battle.activeTrainer.isFainted) 700 else 0),
+        label = "Trainer Pokémon fainting"
+    )
+    val playerEntry = remember(battle.playerActiveIndex) { Animatable(0.3f) }
+    val enemyEntry = remember(battle.trainerActiveIndex) { Animatable(0.3f) }
+    LaunchedEffect(playerEntry) { playerEntry.animateTo(1f, tween(350)) }
+    LaunchedEffect(enemyEntry) { enemyEntry.animateTo(1f, tween(350)) }
 
     val turfColor = MaterialTheme.colorScheme.tertiaryContainer
     val turfStroke = MaterialTheme.colorScheme.tertiary
@@ -194,7 +222,12 @@ private fun Classic2DBattleContent(
                         .align(Alignment.TopEnd)
                         .padding(top = 18.dp, end = 12.dp)
                         .size(124.dp)
-                        .offset { IntOffset(enemyShakeX.value.roundToInt(), 0) }
+                        .offset { IntOffset(enemyX.value.roundToInt(), 0) }
+                        .graphicsLayer {
+                            alpha = enemyFlash.value * enemyPresence
+                            scaleX = enemyEntry.value
+                            scaleY = enemyEntry.value
+                        }
                 )
 
                 // Bottom-left: Player Trainer Avatar + Back Pixel Sprite
@@ -225,7 +258,12 @@ private fun Classic2DBattleContent(
                         pixelated = true,
                         modifier = Modifier
                             .size(134.dp)
-                            .offset { IntOffset(playerLungeX.value.roundToInt(), 0) }
+                            .offset { IntOffset(playerX.value.roundToInt(), 0) }
+                            .graphicsLayer {
+                                alpha = playerFlash.value * playerPresence
+                                scaleX = playerEntry.value
+                                scaleY = playerEntry.value
+                            }
                     )
                 }
 
@@ -256,7 +294,8 @@ private fun Classic2DBattleContent(
             }
         }
 
-        // Classic Pokémon Command Menu (FIGHT / BAG / POKÉMON / RUN)
+        // Classic Pokémon Command Menu (FIGHT / BAG / POKÉMON / RUN), dimmed while a turn plays
+        Column(modifier = Modifier.alpha(if (battle.isAnimating) 0.4f else 1f)) {
         if (battle.outcome == BattleOutcome.ONGOING) {
             when (menuMode) {
                 "FIGHT" -> {
@@ -354,6 +393,7 @@ private fun Classic2DBattleContent(
                 )
             }
         }
+        }
     }
 }
 
@@ -365,7 +405,12 @@ private fun RetroHudBox(
     showExactHp: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val animatedHp by animateFloatAsState(targetValue = combatant.hpFraction, label = "Retro HP bar")
+    val animatedHp by animateFloatAsState(
+        targetValue = combatant.hpFraction,
+        // Starts draining once the hit lands.
+        animationSpec = tween(600, delayMillis = 360),
+        label = "Retro HP bar"
+    )
     val barColor = if (combatant.hpFraction > 0.3f) {
         MaterialTheme.colorScheme.tertiary
     } else {

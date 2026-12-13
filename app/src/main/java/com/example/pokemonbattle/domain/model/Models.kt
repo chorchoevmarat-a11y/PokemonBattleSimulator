@@ -118,6 +118,9 @@ enum class BattleOutcome {
     TRAINER_WON
 }
 
+/** One step of a turn, so the screen can show a turn as a sequence. */
+data class BattleFrame(val state: BattleState, val playerAttacking: Boolean? = null)
+
 data class BattleState(
     val trainer: Trainer,
     val playerSquad: List<BattleCombatant>,
@@ -132,6 +135,11 @@ data class BattleState(
     val outcome: BattleOutcome = BattleOutcome.ONGOING,
     val turnCounter: Int = 0,
     val isPaused: Boolean = false,
+    /** True while a turn is being played out on screen; input is ignored. */
+    val isAnimating: Boolean = false,
+    /** Who is attacking in the step on screen: true you, false the trainer, null nobody. */
+    val playerAttacking: Boolean? = null,
+    val actionId: Int = 0,
     val trainerHealsLeft: Int = 1,
     val trainerSwitchesLeft: Int = 1
 ) {
