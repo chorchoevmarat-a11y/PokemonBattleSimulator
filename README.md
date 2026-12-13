@@ -22,8 +22,9 @@ A native Android 3-on-3 Pokémon battle simulator with a classic 2D GBA/DS-style
 ## Screenshots
 
 | Light Mode | Dark Mode |
-| :--- | :--- |
-| `<!-- Add Light Mode screenshot here -->` | `<!-- Add Dark Mode screenshot here -->` |
+| :---: | :---: |
+| <img src="docs/screenshots/light-pokedex.png" width="300" alt="Pokédex in light mode"> | <img src="docs/screenshots/dark-pokedex.png" width="300" alt="Pokédex in dark mode"> |
+| <img src="docs/screenshots/light-battle.png" width="300" alt="Battle screen in light mode"> | <img src="docs/screenshots/dark-battle.png" width="300" alt="Battle screen in dark mode"> |
 
 ## Core Requirements Mapping
 
