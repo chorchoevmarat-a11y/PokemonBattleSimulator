@@ -94,6 +94,10 @@ data class Trainer(
     val squadIds: List<Int>,
     val isDefeated: Boolean
 ) {
+    /** Picture from the Pokémon Showdown sprite set, loaded and cached like the Pokémon sprites. */
+    val pictureUrl: String
+        get() = "https://play.pokemonshowdown.com/sprites/trainers/${name.lowercase()}.png"
+
     /** The ladder gets harder: Giovanni, then Whitney and Lance, then Cynthia and Red. */
     val difficulty: Difficulty
         get() = when (trainerId) {

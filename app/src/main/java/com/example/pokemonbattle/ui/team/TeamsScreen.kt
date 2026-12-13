@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.pokemonbattle.ui.components.PokemonArtwork
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,7 +56,8 @@ fun TeamsScreen(
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(innerPadding),
-            contentPadding = PaddingValues(16.dp),
+            // Extra space at the bottom so the + button never covers the last Battle button.
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -119,11 +122,17 @@ fun TeamsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
+                        PokemonArtwork(
+                            url = trainer.pictureUrl,
+                            name = trainer.name,
+                            pixelated = true,
+                            modifier = Modifier.padding(end = 10.dp).size(64.dp)
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             val badge = if (trainer.isDefeated) " [BADGE]" else ""
                             Text("${trainer.name}$badge", style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${trainer.title} · ${trainer.specialtyType.uppercase()} · ${trainer.difficulty.name}",
+                                "${trainer.title} · ${trainer.specialtyType.uppercase()} type · ${trainer.difficulty.name}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
