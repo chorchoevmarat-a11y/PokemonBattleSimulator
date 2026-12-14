@@ -3,6 +3,7 @@ package com.example.pokemonbattle.ui.team
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -122,65 +123,84 @@ fun TeamEditorScreen(
                 text = "Pick 3 Pokémon (${selectedIds.size}/3 selected)",
                 style = MaterialTheme.typography.titleSmall
             )
-            if (selectedIds.isNotEmpty()) {
-                // The picks stay visible while searching; tap one to remove it.
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(selectedIds, key = { it }) { id ->
-                        val name = allPokemon.find { it.id == id }?.name ?: "#$id"
-                        InputChip(
-                            selected = true,
-                            onClick = { selectedIds = selectedIds - id },
-                            label = { Text(name) },
-                            trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Remove $name") }
-                        )
-                    }
-                }
-            }
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text("Search name, # or type") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Default.Close, contentDescription = "Clear search")
-                        }
-                    }
-                },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+            PokemonPicker(
+                selectedIds = selectedIds,
+                onSelectedChange = { selectedIds = it },
+                availablePokemon = availablePokemon,
+                allPokemon = allPokemon,
+                searchQuery = searchQuery,
+                onSearchChange = onSearchChange
             )
-            if (availablePokemon.isEmpty()) {
-                Text(
-                    text = if (searchQuery.isNotBlank()) "No Pokémon match your search."
-                    else "No Pokémon cached yet. Open the Pokédex while online to download them.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-            } else {
-                LazyColumn(modifier = Modifier.weight(1f)) {
-                    items(availablePokemon, key = { it.id }) { p ->
-                        val checked = selectedIds.contains(p.id)
-                        Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                selectedIds = if (checked) selectedIds - p.id
-                                else if (selectedIds.size < 3) selectedIds + p.id
-                                else selectedIds
-                            }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Text("${p.name} (${p.typeLabel.lowercase()})", modifier = Modifier.padding(start = 8.dp))
-                        }
-                    }
-                }
-            }
             Button(
                 onClick = { onSave(teamName, strategyNote, selectedIds) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Save Team")
+            }
+        }
+    }
+}
+
+/** The picked chips, search box and checklist for choosing up to 3 Pokémon. */
+@Composable
+internal fun ColumnScope.PokemonPicker(
+    selectedIds: List<Int>,
+    onSelectedChange: (List<Int>) -> Unit,
+    availablePokemon: List<Pokemon>,
+    allPokemon: List<Pokemon>,
+    searchQuery: String,
+    onSearchChange: (String) -> Unit
+) {
+    if (selectedIds.isNotEmpty()) {
+        // The picks stay visible while searching; tap one to remove it.
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(selectedIds, key = { it }) { id ->
+                val name = allPokemon.find { it.id == id }?.name ?: "#$id"
+                InputChip(
+                    selected = true,
+                    onClick = { onSelectedChange(selectedIds - id) },
+                    label = { Text(name) },
+                    trailingIcon = { Icon(Icons.Default.Close, contentDescription = "Remove $name") }
+                )
+            }
+        }
+    }
+    OutlinedTextField(
+        value = searchQuery,
+        onValueChange = onSearchChange,
+        placeholder = { Text("Search name, # or type") },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = {
+            if (searchQuery.isNotEmpty()) {
+                IconButton(onClick = { onSearchChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                }
+            }
+        },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    if (availablePokemon.isEmpty()) {
+        Text(
+            text = if (searchQuery.isNotBlank()) "No Pokémon match your search."
+            else "No Pokémon cached yet. Open the Pokédex while online to download them.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+    } else {
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(availablePokemon, key = { it.id }) { p ->
+                val checked = selectedIds.contains(p.id)
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        if (checked) onSelectedChange(selectedIds - p.id)
+                        else if (selectedIds.size < 3) onSelectedChange(selectedIds + p.id)
+                    }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(checked = checked, onCheckedChange = null)
+                    Text("${p.name} (${p.typeLabel.lowercase()})", modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
     }

@@ -86,6 +86,12 @@ data class BattleTeam(
 /** How cleverly a trainer battles. */
 enum class Difficulty { EASY, NORMAL, HARD }
 
+/** Id of the opponent whose team the player picks; not a ladder trainer. */
+const val CUSTOM_TRAINER_ID = 0
+
+fun customTrainer(squadIds: List<Int>) =
+    Trainer(CUSTOM_TRAINER_ID, "Rival", "Custom Opponent", "mixed", squadIds, isDefeated = false)
+
 data class Trainer(
     val trainerId: Int,
     val name: String,
@@ -102,7 +108,7 @@ data class Trainer(
     val difficulty: Difficulty
         get() = when (trainerId) {
             1 -> Difficulty.EASY
-            2, 3 -> Difficulty.NORMAL
+            CUSTOM_TRAINER_ID, 2, 3 -> Difficulty.NORMAL
             else -> Difficulty.HARD
         }
 }

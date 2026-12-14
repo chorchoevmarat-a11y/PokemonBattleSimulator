@@ -11,6 +11,8 @@ import com.example.pokemonbattle.domain.model.BattleFrame
 import com.example.pokemonbattle.domain.model.BattleOutcome
 import com.example.pokemonbattle.domain.model.BattleState
 import com.example.pokemonbattle.domain.model.PokemonMove
+import com.example.pokemonbattle.domain.model.CUSTOM_TRAINER_ID
+import com.example.pokemonbattle.domain.model.customTrainer
 import com.example.pokemonbattle.ui.components.UiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -33,6 +35,9 @@ class BattleViewModel @Inject constructor(
 
     private val teamId: Long = checkNotNull(savedStateHandle["teamId"])
     private val trainerId: Int = checkNotNull(savedStateHandle["trainerId"])
+    /** The squad picked for a custom battle, as comma-separated Dex numbers. */
+    private val opponentIds: List<Int> = savedStateHandle.get<String>("opponents")
+        ?.split(",")?.mapNotNull(String::toIntOrNull).orEmpty()
 
     private val _uiState = MutableStateFlow<UiState<BattleState>>(UiState.Loading)
     val uiState: StateFlow<UiState<BattleState>> = _uiState.asStateFlow()
@@ -45,7 +50,11 @@ class BattleViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = UiState.Loading
             val team = teamRepository.getTeam(teamId)
-            val trainer = trainerRepository.getTrainer(trainerId)
+            val trainer = if (trainerId == CUSTOM_TRAINER_ID) {
+                customTrainer(opponentIds).takeIf { opponentIds.isNotEmpty() }
+            } else {
+                trainerRepository.getTrainer(trainerId)
+            }
             if (team == null || team.members.isEmpty() || trainer == null) {
                 _uiState.value = UiState.Error("Could not load team or Trainer for battle.")
                 return@launch
@@ -58,7 +67,9 @@ class BattleViewModel @Inject constructor(
             val hydratedTrainer = trainer.squadIds.mapNotNull { id ->
                 pokemonRepository.ensurePokemonDetailed(id).getOrNull()
             }
-            if (hydratedTrainer.isEmpty()) {
+            // A custom squad must be exactly what the player picked.
+            val incomplete = trainerId == CUSTOM_TRAINER_ID && hydratedTrainer.size < trainer.squadIds.size
+            if (hydratedTrainer.isEmpty() || incomplete) {
                 _uiState.value = UiState.Error("Trainer Pokémon not cached yet. Refresh Pokédex first.")
                 return@launch
             }

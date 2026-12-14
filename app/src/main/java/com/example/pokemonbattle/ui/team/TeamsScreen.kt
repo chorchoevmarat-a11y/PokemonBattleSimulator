@@ -42,6 +42,7 @@ fun TeamsScreen(
     onCreateTeam: () -> Unit,
     onEditTeam: (Long) -> Unit,
     onStartBattle: (teamId: Long, trainerId: Int) -> Unit,
+    onCustomBattle: (teamId: Long) -> Unit,
     viewModel: TeamsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -110,6 +111,15 @@ fun TeamsScreen(
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 8.dp)
                 )
+            }
+            item {
+                Button(
+                    enabled = state.selectedTeamId != null,
+                    onClick = { state.selectedTeamId?.let(onCustomBattle) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("CUSTOM BATTLE: PICK YOUR OPPONENT")
+                }
             }
             items(state.trainers, key = { it.trainerId }) { trainer ->
                 Card(

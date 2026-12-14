@@ -25,6 +25,8 @@ import androidx.navigation.navArgument
 import com.example.pokemonbattle.ui.battle.BattleScreen
 import com.example.pokemonbattle.ui.detail.PokemonDetailScreen
 import com.example.pokemonbattle.ui.pokedex.PokedexRoute
+import com.example.pokemonbattle.domain.model.CUSTOM_TRAINER_ID
+import com.example.pokemonbattle.ui.team.OpponentPickerScreen
 import com.example.pokemonbattle.ui.settings.SettingsScreen
 import com.example.pokemonbattle.ui.team.TeamEditorRoute
 import com.example.pokemonbattle.ui.team.TeamsScreen
@@ -80,7 +82,8 @@ fun PokemonNavHost() {
                 TeamsScreen(
                     onCreateTeam = { navController.navigate("team/edit?teamId=-1") },
                     onEditTeam = { id -> navController.navigate("team/edit?teamId=$id") },
-                    onStartBattle = { teamId, trainerId -> navController.navigate("battle/$teamId/$trainerId") }
+                    onStartBattle = { teamId, trainerId -> navController.navigate("battle/$teamId/$trainerId") },
+                    onCustomBattle = { teamId -> navController.navigate("opponent/$teamId") }
                 )
             }
             composable(BottomTab.SETTINGS.route) {
@@ -106,10 +109,24 @@ fun PokemonNavHost() {
                 )
             }
             composable(
-                route = "battle/{teamId}/{trainerId}",
+                route = "opponent/{teamId}",
+                arguments = listOf(navArgument("teamId") { type = NavType.LongType })
+            ) { entry ->
+                val teamId = entry.arguments?.getLong("teamId") ?: -1L
+                OpponentPickerScreen(
+                    onBack = { navController.popBackStack() },
+                    onStart = { ids ->
+                        val opponents = ids.joinToString(",")
+                        navController.navigate("battle/$teamId/$CUSTOM_TRAINER_ID?opponents=$opponents")
+                    }
+                )
+            }
+            composable(
+                route = "battle/{teamId}/{trainerId}?opponents={opponents}",
                 arguments = listOf(
                     navArgument("teamId") { type = NavType.LongType },
-                    navArgument("trainerId") { type = NavType.IntType }
+                    navArgument("trainerId") { type = NavType.IntType },
+                    navArgument("opponents") { type = NavType.StringType; defaultValue = "" }
                 )
             ) {
                 BattleScreen(onBack = { navController.popBackStack() })
