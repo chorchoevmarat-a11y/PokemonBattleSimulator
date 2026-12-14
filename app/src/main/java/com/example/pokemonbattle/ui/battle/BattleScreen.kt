@@ -7,9 +7,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +71,8 @@ import com.example.pokemonbattle.ui.components.ErrorView
 import com.example.pokemonbattle.ui.components.LoadingView
 import com.example.pokemonbattle.ui.components.PokemonArtwork
 import com.example.pokemonbattle.ui.components.UiState
+import com.example.pokemonbattle.ui.theme.onTypeColor
+import com.example.pokemonbattle.ui.theme.typeColor
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -307,12 +313,16 @@ private fun Classic2DBattleContent(
                                     Button(
                                         onClick = { onMove(move) },
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = if (move.type == "normal") MaterialTheme.colorScheme.primary
-                                            else MaterialTheme.colorScheme.secondary
+                                            containerColor = typeColor(move.type),
+                                            contentColor = onTypeColor(move.type)
                                         ),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
                                         modifier = Modifier.weight(1f)
                                     ) {
-                                        Text("${move.name} (${move.type.take(3).uppercase()})", maxLines = 1)
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(move.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(move.type.uppercase(), style = MaterialTheme.typography.labelMedium)
+                                        }
                                     }
                                 }
                             }
@@ -324,13 +334,34 @@ private fun Classic2DBattleContent(
                 }
                 "BAG" -> {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        battle.bagItems.forEach { item ->
-                            OutlinedButton(
-                                enabled = item.count > 0,
-                                onClick = { onUseItem(item.id) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("[${item.rarity.label}] ${item.name} (x${item.count}) — ${item.description}", maxLines = 1)
+                        // Scrolls, so a full bag never squeezes the battle field away.
+                        Column(
+                            modifier = Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            battle.bagItems.forEach { item ->
+                                OutlinedButton(
+                                    enabled = item.count > 0,
+                                    onClick = { onUseItem(item.id) },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    PokemonArtwork(
+                                        url = item.pictureUrl,
+                                        name = item.name,
+                                        pixelated = true,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
+                                        Text("${item.name} x${item.count}", maxLines = 1)
+                                        Text(
+                                            "${item.rarity.label} · ${item.description}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 2
+                                        )
+                                    }
+                                }
                             }
                         }
                         OutlinedButton(onClick = { onMenuModeChange("ROOT") }, modifier = Modifier.fillMaxWidth()) {

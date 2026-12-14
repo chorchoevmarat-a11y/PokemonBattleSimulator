@@ -19,7 +19,11 @@ data class BagItem(
     val description: String,
     val count: Int,
     val rarity: ItemRarity = ItemRarity.COMMON
-)
+) {
+    /** The item's picture from PokéAPI's sprite set. */
+    val pictureUrl: String
+        get() = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/${id.replace('_', '-')}.png"
+}
 
 data class EvolutionStage(
     val id: Int,
